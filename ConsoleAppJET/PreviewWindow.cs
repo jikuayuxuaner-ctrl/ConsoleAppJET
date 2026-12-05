@@ -15,6 +15,7 @@ public enum ExportFormat
 public class PreviewWindow : Window
 {
     private readonly ExportFormat format;
+    private readonly string quizTitle;
     private readonly Func<(List<QQ> EtoJ, List<QQ> JtoE)> regenerateQuestions;
     private readonly List<Bitmap> ownedBitmaps = new();
     private readonly List<string> tempPdfFiles = new();
@@ -34,20 +35,22 @@ public class PreviewWindow : Window
 
     public PreviewWindow(
         ExportFormat format,
+        string quizTitle,
         (List<QQ> EtoJ, List<QQ> JtoE) initialQuestions,
         Func<(List<QQ> EtoJ, List<QQ> JtoE)> regenerateQuestions)
     {
         this.format = format;
+        this.quizTitle = FileExporter.ResolveTitle(quizTitle);
         this.regenerateQuestions = regenerateQuestions;
         SelectedQuestions = initialQuestions;
 
         string formatName = format == ExportFormat.Pdf ? "PDF" : "Word";
 
         Title = $"{formatName}出力 プレビュー";
-        Width = 760;
-        Height = 820;
-        MinWidth = 520;
-        MinHeight = 480;
+        Width = 640;
+        Height = 690;
+        MinWidth = 460;
+        MinHeight = 495;
         CanResize = true;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
@@ -76,7 +79,7 @@ public class PreviewWindow : Window
         regenerateButton = new Button
         {
             Content = "再抽選",
-            Width = 100,
+            Width = 90,
             HorizontalContentAlignment = HorizontalAlignment.Center,
         };
         regenerateButton.Click += async (_, _) =>
@@ -103,7 +106,7 @@ public class PreviewWindow : Window
         var headerGrid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Margin = new Thickness(16, 12),
+            Margin = new Thickness(16, 10),
         };
         Grid.SetColumn(headerInfo, 0);
         Grid.SetColumn(headerActions, 1);
@@ -120,8 +123,8 @@ public class PreviewWindow : Window
 
         pagesPanel = new StackPanel
         {
-            Spacing = 24,
-            Margin = new Thickness(24),
+            Spacing = 20,
+            Margin = new Thickness(20),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
 
@@ -155,7 +158,7 @@ public class PreviewWindow : Window
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
             Spacing = 12,
-            Margin = new Thickness(16, 12),
+            Margin = new Thickness(16, 10),
             Children = { cancelButton, saveButton },
         };
 
@@ -185,7 +188,7 @@ public class PreviewWindow : Window
         int currentGeneration = ++renderGeneration;
         var (etoj, jtoe) = SelectedQuestions;
 
-        summaryLabel.Text = $"和訳 {etoj.Count}問 / 英訳 {jtoe.Count}問（計 {etoj.Count + jtoe.Count}問）";
+        summaryLabel.Text = $"{quizTitle}（和訳 {etoj.Count}問 / 英訳 {jtoe.Count}問・計 {etoj.Count + jtoe.Count}問）";
 
         if (format == ExportFormat.Pdf)
         {
@@ -219,12 +222,14 @@ public class PreviewWindow : Window
         try
         {
             var imageBytesList = await Task.Run(() =>
-                FileExporter.RenderPdfPreviewImages(etoj, jtoe));
+                FileExporter.RenderPdfPreviewImages(etoj, jtoe, quizTitle));
 
             if (generation != renderGeneration)
                 return;
 
             pagesPanel.Children.Clear();
+
+            int sheetCount = imageBytesList.Count / 2;
 
             for (int i = 0; i < imageBytesList.Count; i++)
             {
@@ -247,14 +252,20 @@ public class PreviewWindow : Window
                     Child = new Image
                     {
                         Source = bitmap,
-                        MaxWidth = 660,
+                        MaxWidth = 560,
                         Stretch = Stretch.Uniform,
                     },
                 };
 
+                string captionText = sheetCount > 0 && imageBytesList.Count == sheetCount * 2
+                    ? (i < sheetCount
+                        ? (sheetCount > 1 ? $"問題用紙 {i + 1} / {sheetCount}" : "問題用紙")
+                        : (sheetCount > 1 ? $"解答用紙 {i - sheetCount + 1} / {sheetCount}" : "解答用紙"))
+                    : $"ページ {i + 1} / {imageBytesList.Count}";
+
                 var caption = new TextBlock
                 {
-                    Text = $"ページ {i + 1} / {imageBytesList.Count}",
+                    Text = captionText,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Foreground = new SolidColorBrush(Color.Parse("#4B5563")),
                     FontSize = 12,
@@ -262,12 +273,12 @@ public class PreviewWindow : Window
 
                 pagesPanel.Children.Add(new StackPanel
                 {
-                    Spacing = 8,
+                    Spacing = 6,
                     Children = { pageCard, caption },
                 });
             }
 
-            pageInfoLabel.Text = $"全 {imageBytesList.Count} ページ（A4 PDFプレビュー）";
+            pageInfoLabel.Text = $"全 {imageBytesList.Count} ページ（問題 {sheetCount}枚・解答 {sheetCount}枚 / PDFプレビュー）";
 
             openExternalButton.IsEnabled = true;
             saveButton.IsEnabled = true;
@@ -283,7 +294,7 @@ public class PreviewWindow : Window
                 Text = $"プレビューの生成に失敗しました。\n{ex.Message}",
                 Foreground = Brushes.Crimson,
                 TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 600,
+                MaxWidth = 520,
             });
             pageInfoLabel.Text = "プレビュー生成エラー";
         }
@@ -308,7 +319,7 @@ public class PreviewWindow : Window
                     Path.GetTempPath(),
                     $"JET_preview_{Guid.NewGuid():N}.pdf");
 
-                await Task.Run(() => FileExporter.ExportPdf(etoj, jtoe, tempPdfPath));
+                await Task.Run(() => FileExporter.ExportPdf(etoj, jtoe, tempPdfPath, quizTitle));
 
                 if (generation != renderGeneration)
                 {
@@ -355,63 +366,117 @@ public class PreviewWindow : Window
         pagesPanel.Children.Clear();
         DisposeBitmaps();
 
-        WordPreviewDocument doc = FileExporter.BuildWordPreview(etoj, jtoe);
+        QuizDocumentModel model = FileExporter.BuildQuizDocument(etoj, jtoe, quizTitle);
 
-        pagesPanel.Children.Add(CreateWordPageCard(doc.QuestionPage, "問題ページ"));
-        pagesPanel.Children.Add(new TextBlock
+        var sheetEntries = new List<(QuizSheetPage Sheet, bool IsAnswerSheet)>(model.Pages.Count * 2);
+        foreach (var sheet in model.Pages)
+            sheetEntries.Add((sheet, false));
+        foreach (var sheet in model.Pages)
+            sheetEntries.Add((sheet, true));
+
+        for (int i = 0; i < sheetEntries.Count; i++)
         {
-            Text = "──────── 改ページ ────────",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Foreground = new SolidColorBrush(Color.Parse("#6B7280")),
-            FontSize = 12,
-        });
-        pagesPanel.Children.Add(CreateWordPageCard(doc.AnswerPage, "解答ページ"));
+            var (sheet, isAnswerSheet) = sheetEntries[i];
+            string caption = isAnswerSheet
+                ? (model.ShowPageNumbers ? $"解答用紙 {sheet.PageNumber} / {sheet.TotalPages}" : "解答用紙")
+                : (model.ShowPageNumbers ? $"問題用紙 {sheet.PageNumber} / {sheet.TotalPages}" : "問題用紙");
 
-        pageInfoLabel.Text = "問題・解答（改ページ区切り / Wordプレビュー）";
+            pagesPanel.Children.Add(CreateWordSheetCard(model, sheet, isAnswerSheet, caption));
+
+            if (i < sheetEntries.Count - 1)
+            {
+                pagesPanel.Children.Add(new TextBlock
+                {
+                    Text = "──────── 改ページ ────────",
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Foreground = new SolidColorBrush(Color.Parse("#6B7280")),
+                    FontSize = 11,
+                });
+            }
+        }
+
+        pageInfoLabel.Text = $"全 {sheetEntries.Count} ページ（問題 {model.Pages.Count}枚・解答 {model.Pages.Count}枚 / Wordプレビュー）";
         saveButton.IsEnabled = true;
     }
 
-    private static Control CreateWordPageCard(
-        IReadOnlyList<WordPreviewParagraph> paragraphs,
+    private static Control CreateWordSheetCard(
+        QuizDocumentModel model,
+        QuizSheetPage sheet,
+        bool isAnswerSheet,
         string captionText)
     {
-        var contentPanel = new StackPanel { Spacing = 8 };
+        string pageTitle = isAnswerSheet ? $"{model.Title}（解答）" : model.Title;
+        var answerRedBrush = new SolidColorBrush(Color.Parse($"#{FileExporter.AnswerRedHex}"));
+        var lineBrush = new SolidColorBrush(Color.Parse("#6B7280"));
 
-        for (int i = 0; i < paragraphs.Count; i++)
+        // ヘッダー（タイトル・名前欄・点数欄）
+        var titleBlock = new TextBlock
         {
-            var paragraph = paragraphs[i];
-            var textBlock = new TextBlock
-            {
-                Text = paragraph.Text,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = Brushes.Black,
-            };
+            Text = pageTitle,
+            FontSize = 17,
+            FontWeight = FontWeight.Bold,
+            Foreground = Brushes.Black,
+            TextWrapping = TextWrapping.Wrap,
+        };
 
-            switch (paragraph.Kind)
-            {
-                case PreviewParagraphKind.Title:
-                    textBlock.FontSize = 20;
-                    textBlock.FontWeight = FontWeight.Bold;
-                    textBlock.Margin = new Thickness(0, 0, 0, 8);
-                    break;
-                case PreviewParagraphKind.Heading:
-                    textBlock.FontSize = 15;
-                    textBlock.FontWeight = FontWeight.Bold;
-                    textBlock.Margin = i > 0 ? new Thickness(0, 12, 0, 2) : new Thickness(0, 0, 0, 2);
-                    break;
-                default:
-                    textBlock.FontSize = 12;
-                    break;
-            }
+        var metaLine = new TextBlock
+        {
+            Text = $"名前：＿＿＿＿＿＿＿＿＿＿　点数：＿＿＿ / {model.TotalQuestions}",
+            FontSize = 11,
+            Foreground = Brushes.Black,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
 
-            contentPanel.Children.Add(textBlock);
+        var headerBorder = new Border
+        {
+            BorderBrush = lineBrush,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 0, 0, 8),
+            Margin = new Thickness(0, 0, 0, 12),
+            Child = new StackPanel
+            {
+                Spacing = 6,
+                Children = { titleBlock, metaLine },
+            },
+        };
+
+        // 2カラム問題・解答欄
+        var columnsGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,18,*"),
+        };
+
+        var leftCol = CreateWordQuestionColumn(sheet.LeftColumn, isAnswerSheet, answerRedBrush, lineBrush);
+        var rightCol = CreateWordQuestionColumn(sheet.RightColumn, isAnswerSheet, answerRedBrush, lineBrush);
+
+        Grid.SetColumn(leftCol, 0);
+        Grid.SetColumn(rightCol, 2);
+        columnsGrid.Children.Add(leftCol);
+        columnsGrid.Children.Add(rightCol);
+
+        var cardBody = new StackPanel
+        {
+            Children = { headerBorder, columnsGrid },
+        };
+
+        // 複数枚のときのみページ番号
+        if (model.ShowPageNumbers)
+        {
+            cardBody.Children.Add(new TextBlock
+            {
+                Text = $"{sheet.PageNumber} / {sheet.TotalPages}",
+                FontSize = 10,
+                Foreground = lineBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 14, 0, 0),
+            });
         }
 
         var pageCard = new Border
         {
-            Width = 640,
-            MinHeight = 360,
-            Padding = new Thickness(40),
+            Width = 560,
+            MinHeight = 420,
+            Padding = new Thickness(28),
             Background = Brushes.White,
             BorderBrush = new SolidColorBrush(Color.Parse("#CBD5E1")),
             BorderThickness = new Thickness(1),
@@ -422,7 +487,7 @@ public class PreviewWindow : Window
                 Blur = 8,
                 Color = Color.FromArgb(40, 0, 0, 0),
             }),
-            Child = contentPanel,
+            Child = cardBody,
         };
 
         var caption = new TextBlock
@@ -435,9 +500,68 @@ public class PreviewWindow : Window
 
         return new StackPanel
         {
-            Spacing = 8,
+            Spacing = 6,
             Children = { pageCard, caption },
         };
+    }
+
+    private static StackPanel CreateWordQuestionColumn(
+        IReadOnlyList<QuizQuestionItem> items,
+        bool isAnswerSheet,
+        IBrush answerRedBrush,
+        IBrush lineBrush)
+    {
+        var column = new StackPanel { Spacing = 8 };
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+
+            if (item.ShowSectionHeader && !string.IsNullOrEmpty(item.SectionHeaderText))
+            {
+                column.Children.Add(new TextBlock
+                {
+                    Text = item.SectionHeaderText,
+                    FontSize = 11.5,
+                    FontWeight = FontWeight.Bold,
+                    Foreground = Brushes.Black,
+                    Margin = i > 0 ? new Thickness(0, 6, 0, 0) : new Thickness(0),
+                });
+            }
+
+            var questionText = new TextBlock
+            {
+                Text = $"{item.NumberInSection}. {item.Question}",
+                FontSize = 11,
+                Foreground = Brushes.Black,
+                TextWrapping = TextWrapping.Wrap,
+            };
+
+            var answerSlot = new Border
+            {
+                Margin = new Thickness(10, 2, 0, 0),
+                Padding = new Thickness(2, 0, 2, 2),
+                MinHeight = 20,
+                BorderBrush = lineBrush,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Child = new TextBlock
+                {
+                    Text = isAnswerSheet ? item.Answer : string.Empty,
+                    FontSize = 11,
+                    Foreground = answerRedBrush,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    TextWrapping = TextWrapping.Wrap,
+                },
+            };
+
+            column.Children.Add(new StackPanel
+            {
+                Spacing = 2,
+                Children = { questionText, answerSlot },
+            });
+        }
+
+        return column;
     }
 
     private void CleanupResources()
