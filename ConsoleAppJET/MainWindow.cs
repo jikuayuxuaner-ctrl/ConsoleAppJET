@@ -162,25 +162,7 @@ public class MainWindow : Window
             await using var stream = await files[0].OpenReadAsync();
             using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
 
-            string? line;
-            while ((line = await reader.ReadLineAsync()) != null)
-            {
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-
-                string[] parts = line.Split(',');
-
-                if (parts.Length != 2)
-                    continue;
-
-                string english = parts[0].Trim();
-                string japanese = parts[1].Trim();
-
-                if (english.Length == 0 || japanese.Length == 0)
-                    continue;
-
-                words.Add((english, japanese));
-            }
+            words.AddRange(await WordParser.ParseAsync(reader));
 
             fileLabel.Text = $"{files[0].Name}（{words.Count}単語）";
 
@@ -220,21 +202,7 @@ public class MainWindow : Window
             return null;
         }
 
-        // 単語をランダムに選択（重複なし）
-        var selected = words.OrderBy(_ => Random.Shared.Next())
-                            .Take(totalCount)
-                            .ToList();
-
-        var etoj = new List<QQ>();
-        var jtoe = new List<QQ>();
-
-        for (int i = 0; i < eCount; i++)
-            etoj.Add(new QQ(selected[i].English, selected[i].Japanese));
-
-        for (int i = eCount; i < totalCount; i++)
-            jtoe.Add(new QQ(selected[i].Japanese, selected[i].English));
-
-        return (etoj, jtoe);
+        return QuestionGenerator.Generate(words, eCount, jCount);
     }
 
     private async Task<string?> PickSavePathAsync(string typeName, string pattern, string defaultExt)
