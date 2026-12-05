@@ -29,6 +29,8 @@ public static class FileExporter
     {
         QuestPDF.Settings.License = LicenseType.Community;
         QuestPDF.Settings.UseSystemFonts = true;
+        // 環境ごとに存在しないフォント候補があっても止めない（OSごとの日本語フォントをフォールバック指定しているため）
+        QuestPDF.Settings.ThrowOnMissingFontFamilies = false;
 
         QuestPDF.Fluent.Document.Create(container =>
         {
@@ -37,7 +39,7 @@ public static class FileExporter
             {
                 page.Size(PageSizes.A4);
                 page.Margin(40);
-                page.DefaultTextStyle(x => x.FontSize(12));
+                page.DefaultTextStyle(x => x.FontSize(12).FontFamily("Yu Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Meiryo"));
 
                 page.Header()
                     .Text("英単語テスト")
@@ -91,7 +93,7 @@ public static class FileExporter
             {
                 page.Size(PageSizes.A4);
                 page.Margin(40);
-                page.DefaultTextStyle(x => x.FontSize(12));
+                page.DefaultTextStyle(x => x.FontSize(12).FontFamily("Yu Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Meiryo"));
 
                 page.Header()
                     .Text("英単語テスト 解答")
