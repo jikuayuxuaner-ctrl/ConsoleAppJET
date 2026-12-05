@@ -43,10 +43,10 @@ public class FileExporterTests
     }
 
     [TestMethod]
-    public void BuildQuizDocument_TwentyQuestions_SinglePageWithoutPageNumbers()
+    public void BuildQuizDocument_TwentyQuestions_SinglePageWithHorizontalRowOrder()
     {
-        var etoj = Enumerable.Range(1, 10).Select(i => new QQ($"word{i}", $"単語{i}")).ToList();
-        var jtoe = Enumerable.Range(1, 10).Select(i => new QQ($"日本語{i}", $"eng{i}")).ToList();
+        var etoj = Enumerable.Range(1, 9).Select(i => new QQ($"word{i}", $"単語{i}")).ToList();
+        var jtoe = Enumerable.Range(1, 11).Select(i => new QQ($"日本語{i}", $"eng{i}")).ToList();
 
         QuizDocumentModel model = FileExporter.BuildQuizDocument(etoj, jtoe, "テストA");
 
@@ -54,8 +54,29 @@ public class FileExporterTests
         Assert.AreEqual(20, model.TotalQuestions);
         Assert.AreEqual(1, model.Pages.Count);
         Assert.IsFalse(model.ShowPageNumbers);
-        Assert.AreEqual(10, model.Pages[0].LeftColumn.Count);
-        Assert.AreEqual(10, model.Pages[0].RightColumn.Count);
+
+        var page = model.Pages[0];
+        Assert.AreEqual(2, page.Sections.Count);
+
+        // 和訳（9問 → 5行、横書き順 1|2, 3|4, ..., 9|null）
+        var etojSection = page.Sections[0];
+        Assert.AreEqual("【和訳】", etojSection.HeaderText);
+        Assert.AreEqual(5, etojSection.Rows.Count);
+        Assert.AreEqual(1, etojSection.Rows[0].Left.NumberInSection);
+        Assert.AreEqual(2, etojSection.Rows[0].Right?.NumberInSection);
+        Assert.AreEqual(3, etojSection.Rows[1].Left.NumberInSection);
+        Assert.AreEqual(4, etojSection.Rows[1].Right?.NumberInSection);
+        Assert.AreEqual(9, etojSection.Rows[4].Left.NumberInSection);
+        Assert.IsNull(etojSection.Rows[4].Right);
+
+        // 英訳（11問 → 6行、横書き順 1|2, ..., 11|null）
+        var jtoeSection = page.Sections[1];
+        Assert.AreEqual("【英訳】", jtoeSection.HeaderText);
+        Assert.AreEqual(6, jtoeSection.Rows.Count);
+        Assert.AreEqual(1, jtoeSection.Rows[0].Left.NumberInSection);
+        Assert.AreEqual(2, jtoeSection.Rows[0].Right?.NumberInSection);
+        Assert.AreEqual(11, jtoeSection.Rows[5].Left.NumberInSection);
+        Assert.IsNull(jtoeSection.Rows[5].Right);
     }
 
     [TestMethod]
@@ -70,12 +91,17 @@ public class FileExporterTests
         Assert.AreEqual(2, model.Pages.Count);
         Assert.IsTrue(model.ShowPageNumbers);
 
-        Assert.AreEqual(10, model.Pages[0].LeftColumn.Count);
-        Assert.AreEqual(10, model.Pages[0].RightColumn.Count);
-        Assert.AreEqual(1, model.Pages[1].LeftColumn.Count);
-        Assert.AreEqual(0, model.Pages[1].RightColumn.Count);
-        Assert.IsTrue(model.Pages[1].LeftColumn[0].ShowSectionHeader);
-        Assert.AreEqual("【英訳（つづき）】", model.Pages[1].LeftColumn[0].SectionHeaderText);
+        // 1ページ目：和訳15問（8行）＋英訳5問（3行）
+        Assert.AreEqual(2, model.Pages[0].Sections.Count);
+        Assert.AreEqual(8, model.Pages[0].Sections[0].Rows.Count);
+        Assert.AreEqual(3, model.Pages[0].Sections[1].Rows.Count);
+
+        // 2ページ目：英訳の残り1問（【英訳（つづき）】、番号6）
+        Assert.AreEqual(1, model.Pages[1].Sections.Count);
+        Assert.AreEqual("【英訳（つづき）】", model.Pages[1].Sections[0].HeaderText);
+        Assert.AreEqual(1, model.Pages[1].Sections[0].Rows.Count);
+        Assert.AreEqual(6, model.Pages[1].Sections[0].Rows[0].Left.NumberInSection);
+        Assert.IsNull(model.Pages[1].Sections[0].Rows[0].Right);
     }
 
     [TestMethod]
@@ -193,10 +219,11 @@ public class FileExporterTests
     }
 
     [TestMethod]
-    public void RenderPdfPreviewImages_TwentyQuestions_FitsOnOneQuestionAndOneAnswerPage()
+    public void RenderPdfPreviewImages_TwentyQuestionsOddSplit_FitsOnOneQuestionAndOneAnswerPage()
     {
-        var etoj = Enumerable.Range(1, 10).Select(i => new QQ($"word{i}", $"単語{i}")).ToList();
-        var jtoe = Enumerable.Range(1, 10).Select(i => new QQ($"日本語{i}", $"english{i}")).ToList();
+        // 和訳9問＋英訳11問（両セクション奇数の最大11行ケース）でも1枚に収まること
+        var etoj = Enumerable.Range(1, 9).Select(i => new QQ($"word{i}", $"単語{i}")).ToList();
+        var jtoe = Enumerable.Range(1, 11).Select(i => new QQ($"日本語{i}", $"english{i}")).ToList();
 
         var pages = FileExporter.RenderPdfPreviewImages(etoj, jtoe, "20問テスト", rasterDpi: 72);
 
