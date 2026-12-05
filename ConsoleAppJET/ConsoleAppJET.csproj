@@ -1,28 +1,36 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-	
+<Project Sdk="Microsoft.NET.Sdk">
+
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
-		<TargetFramework>net10.0-windows</TargetFramework>
-		<UseWindowsForms>true</UseWindowsForms>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 
 		<!-- アプリ名 -->
 		<AssemblyName>JET</AssemblyName>
 
-		<!-- 専用アイコン -->
+		<!-- 専用アイコン（Windows の exe 用） -->
 		<ApplicationIcon>JETtool.ico</ApplicationIcon>
-
-		<!-- 単一EXEで発行 -->
-		<PublishSingleFile>true</PublishSingleFile>
-		<SelfContained>true</SelfContained>
-		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
-
-		<!-- ネイティブライブラリもEXEに含める -->
-		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 	</PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
-    <PackageReference Include="QuestPDF" Version="2026.9.2" />
-  </ItemGroup>
+	<ItemGroup>
+		<AvaloniaResource Include="JETtool.ico" />
+	</ItemGroup>
+
+	<!-- PDF用フォント（環境依存を避けるため実行ファイルに埋め込む） -->
+	<ItemGroup>
+		<EmbeddedResource Include="Assets\Fonts\*.otf" LogicalName="Fonts.%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Avalonia" Version="11.3.9" />
+		<PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.9" />
+		<PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
+		<PackageReference Include="QuestPDF" Version="2026.9.2" />
+	</ItemGroup>
 
 </Project>
