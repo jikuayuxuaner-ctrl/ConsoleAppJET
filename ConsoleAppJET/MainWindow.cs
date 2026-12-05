@@ -17,9 +17,9 @@ public class MainWindow : Window
     public MainWindow()
     {
         Title = "JET";
-        Width = 1000;
-        Height = 740;
-        CanResize = false;
+        Width = 750;
+        Height = 555;
+        CanResize = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         try
