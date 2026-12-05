@@ -96,12 +96,26 @@ public class FileExporterTests
         Assert.AreEqual(8, model.Pages[0].Sections[0].Rows.Count);
         Assert.AreEqual(3, model.Pages[0].Sections[1].Rows.Count);
 
-        // 2ページ目：英訳の残り1問（【英訳（つづき）】、番号6）
+        // 2ページ目：英訳の残り1問（【英訳(続)】、番号6）
         Assert.AreEqual(1, model.Pages[1].Sections.Count);
-        Assert.AreEqual("【英訳（つづき）】", model.Pages[1].Sections[0].HeaderText);
+        Assert.AreEqual("【英訳(続)】", model.Pages[1].Sections[0].HeaderText);
         Assert.AreEqual(1, model.Pages[1].Sections[0].Rows.Count);
         Assert.AreEqual(6, model.Pages[1].Sections[0].Rows[0].Left.NumberInSection);
         Assert.IsNull(model.Pages[1].Sections[0].Rows[0].Right);
+    }
+
+    [TestMethod]
+    public void BuildQuizDocument_OverTwentyEtoJQuestions_UsesShortContinuationHeader()
+    {
+        var etoj = Enumerable.Range(1, 21).Select(i => new QQ($"word{i}", $"単語{i}")).ToList();
+        var jtoe = new List<QQ>();
+
+        QuizDocumentModel model = FileExporter.BuildQuizDocument(etoj, jtoe);
+
+        Assert.AreEqual(2, model.Pages.Count);
+        Assert.AreEqual("【和訳】", model.Pages[0].Sections[0].HeaderText);
+        Assert.AreEqual("【和訳(続)】", model.Pages[1].Sections[0].HeaderText);
+        Assert.AreEqual(21, model.Pages[1].Sections[0].Rows[0].Left.NumberInSection);
     }
 
     [TestMethod]
