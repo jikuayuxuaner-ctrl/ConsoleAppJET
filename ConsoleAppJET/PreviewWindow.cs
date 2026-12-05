@@ -456,10 +456,10 @@ public class PreviewWindow : Window
                 FontSize = 11.5,
                 FontWeight = FontWeight.Bold,
                 Foreground = Brushes.Black,
-                Margin = new Thickness(0, s > 0 ? 10 : 0, 0, 4),
+                Margin = new Thickness(0, s > 0 ? 14 : 2, 0, 8),
             });
 
-            var rowsPanel = new StackPanel { Spacing = 8 };
+            var rowsPanel = new StackPanel { Spacing = 16 };
 
             foreach (var rowData in section.Rows)
             {
