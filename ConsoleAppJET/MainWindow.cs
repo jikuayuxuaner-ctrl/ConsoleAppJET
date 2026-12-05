@@ -324,9 +324,9 @@ public class MainWindow : Window
             },
         };
 
-        var detailedInfoExpander = new Expander
+        var pastVersionExpander = new Expander
         {
-            Header = "Detailed Info",
+            Header = "Past Version",
             HorizontalAlignment = HorizontalAlignment.Stretch,
             IsExpanded = false,
             Content = new TextBlock
@@ -347,7 +347,7 @@ public class MainWindow : Window
                 {
                     new TextBlock { Text = AppInfo.DisplayText, TextWrapping = TextWrapping.Wrap },
                     updateInfoExpander,
-                    detailedInfoExpander,
+                    pastVersionExpander,
                 },
             },
         };

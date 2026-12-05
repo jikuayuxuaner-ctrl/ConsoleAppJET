@@ -13,7 +13,7 @@ public static class AppInfo
         "PDFとWordのレイアウトを統一し、左右の高さ揃えおよび横書き番号順（左→右）に対応しました。",
         "プレビュー画面の縦サイズをコンパクトに調整しました。",
         "複数ページ時の続き見出し表記を【和訳(続)】【英訳(続)】に変更しました。",
-        "Informations画面に「Update Info」「Detailed Info」を追加しました。",
+        "Informations画面に「Update Info」「Past Version」を追加しました。",
     ];
 
     public static IReadOnlyList<VersionHistoryEntry> PastVersionHistory { get; } =
@@ -23,6 +23,7 @@ public static class AppInfo
         new("0.0.3", "2026-12-06"),
         new("0.0.2", "2026-12-05"),
         new("0.0.1", "2026-12-05"),
+        new("0.0.0", "2026-12-01"),
     ];
 
     public static string Version
