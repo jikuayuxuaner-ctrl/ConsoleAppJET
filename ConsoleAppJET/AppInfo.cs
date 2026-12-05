@@ -53,5 +53,5 @@ public static class AppInfo
     }
 
     public static string FormatDisplayText(string version, string buildDate) =>
-        $"JETmaker ver.{version}\n\nUpdated: {buildDate}";
+        $"JET ver.{version}\n\nUpdated: {buildDate}";
 }
