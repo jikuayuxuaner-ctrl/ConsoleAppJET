@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore ConsoleAppJET.slnx
+
+      - name: Build
+        run: dotnet build ConsoleAppJET.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test JET.Tests/JET.Tests.csproj --configuration Release --no-build --verbosity normal
+
+  vulnerability-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore ConsoleAppJET.slnx
+
+      - name: Check vulnerable NuGet packages
+        shell: bash
+        run: |
+          json=$(dotnet list ConsoleAppJET.slnx package --vulnerable --include-transitive --format json)
+          echo "$json"
+          count=$(echo "$json" | jq '[.projects[].frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?) | select((.vulnerabilities | length) > 0)] | length')
+          if [ "$count" -gt 0 ]; then
+            echo "::error::脆弱性のある NuGet パッケージが ${count} 件検出されました。"
+            dotnet list ConsoleAppJET.slnx package --vulnerable --include-transitive
+            exit 1
+          fi

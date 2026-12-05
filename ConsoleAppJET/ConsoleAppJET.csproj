@@ -9,12 +9,18 @@
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 
-		<!-- アプリ名 -->
+		<!-- アプリ名・バージョン -->
 		<AssemblyName>JET</AssemblyName>
+		<Version>0.0.2</Version>
+		<BuildDate Condition="'$(BuildDate)' == ''">$([System.DateTime]::UtcNow.AddHours(9).ToString("yyyy-MM-dd"))</BuildDate>
 
 		<!-- 専用アイコン（Windows の exe 用） -->
 		<ApplicationIcon>JETtool.ico</ApplicationIcon>
 	</PropertyGroup>
+
+	<ItemGroup>
+		<AssemblyMetadata Include="BuildDate" Value="$(BuildDate)" />
+	</ItemGroup>
 
 	<ItemGroup>
 		<AvaloniaResource Include="JETtool.ico" />
