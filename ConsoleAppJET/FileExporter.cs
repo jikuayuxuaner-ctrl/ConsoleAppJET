@@ -19,6 +19,19 @@ public class QQ
     }
 }
 
+public enum PreviewParagraphKind
+{
+    Title,
+    Heading,
+    Item,
+}
+
+public sealed record WordPreviewParagraph(string Text, PreviewParagraphKind Kind);
+
+public sealed record WordPreviewDocument(
+    IReadOnlyList<WordPreviewParagraph> QuestionPage,
+    IReadOnlyList<WordPreviewParagraph> AnswerPage);
+
 public static class FileExporter
 {
     // PDFに使うフォント（Assets/Fonts に同梱、実行ファイルへ埋め込み）
@@ -42,16 +55,15 @@ public static class FileExporter
         }
     }
 
-    // PDF出力
-    public static void ExportPdf(
+    // PDFドキュメント生成（出力・プレビュー共通）
+    private static IDocument CreatePdfDocument(
         List<QQ> ques,
-        List<QQ> japaneseToEnglish,
-        string filePath)
+        List<QQ> japaneseToEnglish)
     {
         QuestPDF.Settings.License = LicenseType.Community;
         RegisterFonts();
 
-        QuestPDF.Fluent.Document.Create(container =>
+        return QuestPDF.Fluent.Document.Create(container =>
         {
             // 問題ページ
             container.Page(page =>
@@ -160,8 +172,68 @@ public static class FileExporter
                         text.TotalPages();
                     });
             });
+        });
+    }
 
-        }).GeneratePdf(filePath);
+    // PDF出力
+    public static void ExportPdf(
+        List<QQ> ques,
+        List<QQ> japaneseToEnglish,
+        string filePath)
+    {
+        CreatePdfDocument(ques, japaneseToEnglish).GeneratePdf(filePath);
+    }
+
+    // PDFプレビュー用のページ画像（PNG）を生成
+    public static IReadOnlyList<byte[]> RenderPdfPreviewImages(
+        List<QQ> ques,
+        List<QQ> japaneseToEnglish,
+        int rasterDpi = 144)
+    {
+        var settings = new ImageGenerationSettings
+        {
+            ImageFormat = ImageFormat.Png,
+            RasterDpi = rasterDpi,
+        };
+
+        return CreatePdfDocument(ques, japaneseToEnglish)
+            .GenerateImages(settings)
+            .ToList();
+    }
+
+    // Word出力・プレビュー共通のドキュメント構成を作成
+    public static WordPreviewDocument BuildWordPreview(
+        List<QQ> questions,
+        List<QQ> japaneseToEnglish)
+    {
+        var questionPage = new List<WordPreviewParagraph>
+        {
+            new("英単語テスト", PreviewParagraphKind.Title),
+            new("【和訳】", PreviewParagraphKind.Heading),
+        };
+
+        for (int i = 0; i < questions.Count; i++)
+            questionPage.Add(new($"{i + 1}. {questions[i].Qt}", PreviewParagraphKind.Item));
+
+        questionPage.Add(new("【英訳】", PreviewParagraphKind.Heading));
+
+        for (int i = 0; i < japaneseToEnglish.Count; i++)
+            questionPage.Add(new($"{i + 1}. {japaneseToEnglish[i].Qt}", PreviewParagraphKind.Item));
+
+        var answerPage = new List<WordPreviewParagraph>
+        {
+            new("【和訳解答】", PreviewParagraphKind.Heading),
+        };
+
+        for (int i = 0; i < questions.Count; i++)
+            answerPage.Add(new($"{i + 1}. {questions[i].As}", PreviewParagraphKind.Item));
+
+        answerPage.Add(new("【英訳解答】", PreviewParagraphKind.Heading));
+
+        for (int i = 0; i < japaneseToEnglish.Count; i++)
+            answerPage.Add(new($"{i + 1}. {japaneseToEnglish[i].As}", PreviewParagraphKind.Item));
+
+        return new WordPreviewDocument(questionPage, answerPage);
     }
 
     // Word出力
@@ -170,6 +242,8 @@ public static class FileExporter
         List<QQ> japaneseToEnglish,
         string filePath)
     {
+        WordPreviewDocument preview = BuildWordPreview(questions, japaneseToEnglish);
+
         using (WordprocessingDocument document =
             WordprocessingDocument.Create(
                 filePath,
@@ -183,34 +257,8 @@ public static class FileExporter
 
             Body body = mainPart.Document.AppendChild(new Body());
 
-            // タイトル
-            AddParagraph(body, "英単語テスト", true, 32);
-
-            // 第1部：和訳問題
-            AddParagraph(body, "【和訳】", true, 24);
-
-            for (int i = 0; i < questions.Count; i++)
-            {
-                AddParagraph(
-                    body,
-                    $"{i + 1}. {questions[i].Qt}",
-                    false,
-                    22
-                );
-            }
-
-            // 第2部：英訳問題
-            AddParagraph(body, "【英訳】", true, 24);
-
-            for (int i = 0; i < japaneseToEnglish.Count; i++)
-            {
-                AddParagraph(
-                    body,
-                    $"{i + 1}. {japaneseToEnglish[i].Qt}",
-                    false,
-                    22
-                );
-            }
+            foreach (var p in preview.QuestionPage)
+                AddPreviewParagraph(body, p);
 
             // 改ページ
             Paragraph pageBreakParagraph = new Paragraph(
@@ -224,32 +272,26 @@ public static class FileExporter
 
             body.AppendChild(pageBreakParagraph);
 
-            // 解答
-            AddParagraph(body, "【和訳解答】", true, 24);
-
-            for (int i = 0; i < questions.Count; i++)
-            {
-                AddParagraph(
-                    body,
-                    $"{i + 1}. {questions[i].As}",
-                    false,
-                    22
-                );
-            }
-
-            AddParagraph(body, "【英訳解答】", true, 24);
-
-            for (int i = 0; i < japaneseToEnglish.Count; i++)
-            {
-                AddParagraph(
-                    body,
-                    $"{i + 1}. {japaneseToEnglish[i].As}",
-                    false,
-                    22
-                );
-            }
+            foreach (var p in preview.AnswerPage)
+                AddPreviewParagraph(body, p);
 
             mainPart.Document.Save();
+        }
+    }
+
+    private static void AddPreviewParagraph(Body body, WordPreviewParagraph paragraph)
+    {
+        switch (paragraph.Kind)
+        {
+            case PreviewParagraphKind.Title:
+                AddParagraph(body, paragraph.Text, true, 32);
+                break;
+            case PreviewParagraphKind.Heading:
+                AddParagraph(body, paragraph.Text, true, 24);
+                break;
+            default:
+                AddParagraph(body, paragraph.Text, false, 22);
+                break;
         }
     }
 

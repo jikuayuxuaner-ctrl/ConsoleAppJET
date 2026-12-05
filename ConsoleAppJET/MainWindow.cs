@@ -177,8 +177,8 @@ public class MainWindow : Window
         }
     }
 
-    // ランダムに問題を作成
-    private async Task<(List<QQ> EtoJ, List<QQ> JtoE)?> GenerateQuestionsAsync()
+    // 出題数を検証して取得
+    private async Task<(int ECount, int JCount)?> ValidateQuestionCountsAsync()
     {
         if (words.Count == 0)
         {
@@ -202,7 +202,27 @@ public class MainWindow : Window
             return null;
         }
 
-        return QuestionGenerator.Generate(words, eCount, jCount);
+        return (eCount, jCount);
+    }
+
+    // プレビューを表示し、保存確定された問題セットを返す
+    private async Task<(List<QQ> EtoJ, List<QQ> JtoE)?> PreviewAndConfirmQuestionsAsync(ExportFormat format)
+    {
+        var counts = await ValidateQuestionCountsAsync();
+        if (counts == null)
+            return null;
+
+        int eCount = counts.Value.ECount;
+        int jCount = counts.Value.JCount;
+
+        var initial = QuestionGenerator.Generate(words, eCount, jCount);
+        var previewWindow = new PreviewWindow(
+            format,
+            initial,
+            () => QuestionGenerator.Generate(words, eCount, jCount));
+
+        bool confirmed = await previewWindow.ShowDialog<bool>(this);
+        return confirmed ? previewWindow.SelectedQuestions : null;
     }
 
     private async Task<string?> PickSavePathAsync(string typeName, string pattern, string defaultExt)
@@ -223,7 +243,7 @@ public class MainWindow : Window
     // PDF出力
     private async void PdfButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        var result = await GenerateQuestionsAsync();
+        var result = await PreviewAndConfirmQuestionsAsync(ExportFormat.Pdf);
         if (result == null)
             return;
 
@@ -245,7 +265,7 @@ public class MainWindow : Window
     // Word出力
     private async void WordButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        var result = await GenerateQuestionsAsync();
+        var result = await PreviewAndConfirmQuestionsAsync(ExportFormat.Word);
         if (result == null)
             return;
 
