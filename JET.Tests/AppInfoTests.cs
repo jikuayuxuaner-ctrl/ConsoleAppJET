@@ -38,7 +38,7 @@ public class AppInfoTests
     {
         Assert.IsFalse(string.IsNullOrWhiteSpace(AppInfo.Version));
         Assert.IsTrue(Regex.IsMatch(AppInfo.BuildDate, @"^\d{4}-\d{2}-\d{2}$"));
-        Assert.Contains($"JETmaker ver.{AppInfo.Version}", AppInfo.DisplayText);
+        Assert.Contains($"JET ver.{AppInfo.Version}", AppInfo.DisplayText);
         Assert.Contains($"Updated: {AppInfo.BuildDate}", AppInfo.DisplayText);
     }
 }
