@@ -11,6 +11,7 @@ public class MainWindow : Window
     private readonly List<(string English, string Japanese)> words = new();
 
     private readonly TextBlock fileLabel;
+    private readonly TextBox titleBox;
     private readonly NumericUpDown etoJBox;
     private readonly NumericUpDown jtoEBox;
 
@@ -72,21 +73,30 @@ public class MainWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
         };
 
-        // 出題数
+        // タイトル・出題数
+        titleBox = new TextBox
+        {
+            Text = FileExporter.DefaultTitle,
+            Watermark = FileExporter.DefaultTitle,
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         etoJBox = CreateCountBox();
         jtoEBox = CreateCountBox();
 
         var countGrid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("120,20,120"),
-            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("100,20,220"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto"),
             HorizontalAlignment = HorizontalAlignment.Center,
-            RowSpacing = 15,
+            RowSpacing = 12,
         };
-        AddToGrid(countGrid, new TextBlock { Text = "和訳", VerticalAlignment = VerticalAlignment.Center }, 0, 0);
-        AddToGrid(countGrid, etoJBox, 0, 2);
-        AddToGrid(countGrid, new TextBlock { Text = "英訳", VerticalAlignment = VerticalAlignment.Center }, 1, 0);
-        AddToGrid(countGrid, jtoEBox, 1, 2);
+        AddToGrid(countGrid, new TextBlock { Text = "タイトル", VerticalAlignment = VerticalAlignment.Center }, 0, 0);
+        AddToGrid(countGrid, titleBox, 0, 2);
+        AddToGrid(countGrid, new TextBlock { Text = "和訳", VerticalAlignment = VerticalAlignment.Center }, 1, 0);
+        AddToGrid(countGrid, etoJBox, 1, 2);
+        AddToGrid(countGrid, new TextBlock { Text = "英訳", VerticalAlignment = VerticalAlignment.Center }, 2, 0);
+        AddToGrid(countGrid, jtoEBox, 2, 2);
 
         // 出力ボタン
         var pdfButton = CreateExportButton("PDF出力");
@@ -105,8 +115,8 @@ public class MainWindow : Window
 
         var mainPanel = new StackPanel
         {
-            Spacing = 25,
-            Margin = new Thickness(0, 40, 0, 0),
+            Spacing = 20,
+            Margin = new Thickness(0, 32, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
             Children = { titleLabel, loadButton, fileLabel, countGrid, exportPanel },
         };
@@ -121,6 +131,7 @@ public class MainWindow : Window
         Value = 10,
         FormatString = "0",
         Width = 120,
+        HorizontalAlignment = HorizontalAlignment.Left,
     };
 
     private static Button CreateExportButton(string text) => new()
@@ -205,8 +216,8 @@ public class MainWindow : Window
         return (eCount, jCount);
     }
 
-    // プレビューを表示し、保存確定された問題セットを返す
-    private async Task<(List<QQ> EtoJ, List<QQ> JtoE)?> PreviewAndConfirmQuestionsAsync(ExportFormat format)
+    // プレビューを表示し、保存確定された問題セットとタイトルを返す
+    private async Task<(List<QQ> EtoJ, List<QQ> JtoE, string Title)?> PreviewAndConfirmQuestionsAsync(ExportFormat format)
     {
         var counts = await ValidateQuestionCountsAsync();
         if (counts == null)
@@ -214,15 +225,20 @@ public class MainWindow : Window
 
         int eCount = counts.Value.ECount;
         int jCount = counts.Value.JCount;
+        string title = FileExporter.ResolveTitle(titleBox.Text);
 
         var initial = QuestionGenerator.Generate(words, eCount, jCount);
         var previewWindow = new PreviewWindow(
             format,
+            title,
             initial,
             () => QuestionGenerator.Generate(words, eCount, jCount));
 
         bool confirmed = await previewWindow.ShowDialog<bool>(this);
-        return confirmed ? previewWindow.SelectedQuestions : null;
+        if (!confirmed)
+            return null;
+
+        return (previewWindow.SelectedQuestions.EtoJ, previewWindow.SelectedQuestions.JtoE, title);
     }
 
     private async Task<string?> PickSavePathAsync(string typeName, string pattern, string defaultExt)
@@ -253,7 +269,7 @@ public class MainWindow : Window
 
         try
         {
-            await Task.Run(() => FileExporter.ExportPdf(result.Value.EtoJ, result.Value.JtoE, path));
+            await Task.Run(() => FileExporter.ExportPdf(result.Value.EtoJ, result.Value.JtoE, path, result.Value.Title));
             await ShowMessageAsync("JET", "PDF出力に成功しました。");
         }
         catch (Exception ex)
@@ -275,7 +291,7 @@ public class MainWindow : Window
 
         try
         {
-            await Task.Run(() => FileExporter.ExportWord(result.Value.EtoJ, result.Value.JtoE, path));
+            await Task.Run(() => FileExporter.ExportWord(result.Value.EtoJ, result.Value.JtoE, path, result.Value.Title));
             await ShowMessageAsync("JET", "Word出力に成功しました。");
         }
         catch (Exception)
