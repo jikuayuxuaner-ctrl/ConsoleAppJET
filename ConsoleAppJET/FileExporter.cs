@@ -162,9 +162,9 @@ public static class FileExporter
         (section, isContinuation) switch
         {
             (QuizSectionKind.EtoJ, false) => "【和訳】",
-            (QuizSectionKind.EtoJ, true) => "【和訳（つづき）】",
+            (QuizSectionKind.EtoJ, true) => "【和訳(続)】",
             (QuizSectionKind.JtoE, false) => "【英訳】",
-            (QuizSectionKind.JtoE, true) => "【英訳（つづき）】",
+            (QuizSectionKind.JtoE, true) => "【英訳(続)】",
             _ => string.Empty,
         };
 

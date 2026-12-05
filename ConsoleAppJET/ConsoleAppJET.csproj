@@ -11,7 +11,7 @@
 
 		<!-- アプリ名・バージョン -->
 		<AssemblyName>JET</AssemblyName>
-		<Version>0.0.2</Version>
+		<Version>0.0.6</Version>
 		<BuildDate Condition="'$(BuildDate)' == ''">$([System.DateTime]::UtcNow.AddHours(9).ToString("yyyy-MM-dd"))</BuildDate>
 
 		<!-- 専用アイコン（Windows の exe 用） -->

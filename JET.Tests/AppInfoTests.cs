@@ -41,4 +41,40 @@ public class AppInfoTests
         Assert.Contains($"JET ver.{AppInfo.Version}", AppInfo.DisplayText);
         Assert.Contains($"Updated: {AppInfo.BuildDate}", AppInfo.DisplayText);
     }
+
+    [TestMethod]
+    public void UpdateInfoText_ContainsBulletNotes()
+    {
+        Assert.IsGreaterThan(0, AppInfo.LatestUpdateNotes.Count);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(AppInfo.UpdateInfoText));
+        Assert.Contains("・", AppInfo.UpdateInfoText);
+    }
+
+    [TestMethod]
+    public void GetDetailedHistory_PrependsNewCurrentVersionWithoutDuplicates()
+    {
+        var past = new List<VersionHistoryEntry>
+        {
+            new("0.0.5", "2026-12-06"),
+            new("0.0.4", "2026-12-06"),
+        };
+
+        var withNew = AppInfo.GetDetailedHistory("0.0.6", "2026-12-06", past);
+        Assert.AreEqual(3, withNew.Count);
+        Assert.AreEqual(new VersionHistoryEntry("0.0.6", "2026-12-06"), withNew[0]);
+
+        var withExisting = AppInfo.GetDetailedHistory("0.0.5", "2026-12-06", past);
+        Assert.AreEqual(2, withExisting.Count);
+        Assert.AreEqual(new VersionHistoryEntry("0.0.5", "2026-12-06"), withExisting[0]);
+    }
+
+    [TestMethod]
+    public void DetailedInfoText_ListsCurrentAndPastVersions()
+    {
+        string text = AppInfo.DetailedInfoText;
+
+        Assert.Contains($"ver.{AppInfo.Version}", text);
+        Assert.Contains("ver.0.0.5", text);
+        Assert.Contains("ver.0.0.1", text);
+    }
 }
