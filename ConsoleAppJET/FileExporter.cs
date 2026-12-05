@@ -108,15 +108,6 @@ public static class FileExporter
                         );
                     }
                 });
-
-                page.Footer()
-                    .AlignCenter()
-                    .Text(text =>
-                    {
-                        text.CurrentPageNumber();
-                        text.Span(" / ");
-                        text.TotalPages();
-                    });
             });
 
             // 解答ページ（改ページ）
@@ -162,15 +153,6 @@ public static class FileExporter
                         );
                     }
                 });
-
-                page.Footer()
-                    .AlignCenter()
-                    .Text(text =>
-                    {
-                        text.CurrentPageNumber();
-                        text.Span(" / ");
-                        text.TotalPages();
-                    });
             });
         });
     }
