@@ -44,9 +44,7 @@ public class MainWindow : Window
             Margin = new Thickness(10),
         };
         infoButton.Click += async (_, _) =>
-            await ShowMessageAsync(
-                "Informations",
-                AppInfo.DisplayText);
+            await ShowAppInfoDialogAsync();
 
         // タイトル
         var titleLabel = new TextBlock
@@ -298,6 +296,79 @@ public class MainWindow : Window
         {
             await ShowMessageAsync("Error", "ER007:Word出力に失敗しました。");
         }
+    }
+
+    // App Info ダイアログ（折りたたみ可能な Update Info / Detailed Info 付き）
+    private Task ShowAppInfoDialogAsync()
+    {
+        var okButton = new Button
+        {
+            Content = "OK",
+            Width = 80,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            IsDefault = true,
+            IsCancel = true,
+        };
+
+        var updateInfoExpander = new Expander
+        {
+            Header = "Update Info",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsExpanded = false,
+            Content = new TextBlock
+            {
+                Text = AppInfo.UpdateInfoText,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 20,
+            },
+        };
+
+        var detailedInfoExpander = new Expander
+        {
+            Header = "Detailed Info",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsExpanded = false,
+            Content = new TextBlock
+            {
+                Text = AppInfo.DetailedInfoText,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 20,
+            },
+        };
+
+        var scrollContent = new ScrollViewer
+        {
+            MaxHeight = 400,
+            Content = new StackPanel
+            {
+                Spacing = 12,
+                Children =
+                {
+                    new TextBlock { Text = AppInfo.DisplayText, TextWrapping = TextWrapping.Wrap },
+                    updateInfoExpander,
+                    detailedInfoExpander,
+                },
+            },
+        };
+
+        var dialog = new Window
+        {
+            Title = "Informations",
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 16,
+                Children = { scrollContent, okButton },
+            },
+        };
+        okButton.Click += (_, _) => dialog.Close();
+
+        return dialog.ShowDialog(this);
     }
 
     // MessageBox 代替
