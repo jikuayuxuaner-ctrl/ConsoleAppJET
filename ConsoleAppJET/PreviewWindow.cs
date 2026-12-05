@@ -48,9 +48,9 @@ public class PreviewWindow : Window
 
         Title = $"{formatName}出力 プレビュー";
         Width = 640;
-        Height = 690;
+        Height = 500;
         MinWidth = 460;
-        MinHeight = 495;
+        MinHeight = 360;
         CanResize = true;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
@@ -421,7 +421,7 @@ public class PreviewWindow : Window
 
         var metaLine = new TextBlock
         {
-            Text = $"名前：＿＿＿＿＿＿＿＿＿＿　点数：＿＿＿ / {model.TotalQuestions}",
+            Text = FileExporter.FormatHeaderMetaLine(model.TotalQuestions),
             FontSize = 11,
             Foreground = Brushes.Black,
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -440,24 +440,50 @@ public class PreviewWindow : Window
             },
         };
 
-        // 2カラム問題・解答欄
-        var columnsGrid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,18,*"),
-        };
-
-        var leftCol = CreateWordQuestionColumn(sheet.LeftColumn, isAnswerSheet, answerRedBrush, lineBrush);
-        var rightCol = CreateWordQuestionColumn(sheet.RightColumn, isAnswerSheet, answerRedBrush, lineBrush);
-
-        Grid.SetColumn(leftCol, 0);
-        Grid.SetColumn(rightCol, 2);
-        columnsGrid.Children.Add(leftCol);
-        columnsGrid.Children.Add(rightCol);
-
         var cardBody = new StackPanel
         {
-            Children = { headerBorder, columnsGrid },
+            Children = { headerBorder },
         };
+
+        // セクションごとに全幅見出し＋左右高さ揃えの横並び2カラム行
+        for (int s = 0; s < sheet.Sections.Count; s++)
+        {
+            var section = sheet.Sections[s];
+
+            cardBody.Children.Add(new TextBlock
+            {
+                Text = section.HeaderText,
+                FontSize = 11.5,
+                FontWeight = FontWeight.Bold,
+                Foreground = Brushes.Black,
+                Margin = new Thickness(0, s > 0 ? 10 : 0, 0, 4),
+            });
+
+            var rowsPanel = new StackPanel { Spacing = 8 };
+
+            foreach (var rowData in section.Rows)
+            {
+                var rowGrid = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("*,18,*"),
+                };
+
+                var leftCell = CreateWordQuestionCell(rowData.Left, isAnswerSheet, answerRedBrush, lineBrush);
+                Grid.SetColumn(leftCell, 0);
+                rowGrid.Children.Add(leftCell);
+
+                if (rowData.Right != null)
+                {
+                    var rightCell = CreateWordQuestionCell(rowData.Right, isAnswerSheet, answerRedBrush, lineBrush);
+                    Grid.SetColumn(rightCell, 2);
+                    rowGrid.Children.Add(rightCell);
+                }
+
+                rowsPanel.Children.Add(rowGrid);
+            }
+
+            cardBody.Children.Add(rowsPanel);
+        }
 
         // 複数枚のときのみページ番号
         if (model.ShowPageNumbers)
@@ -505,63 +531,48 @@ public class PreviewWindow : Window
         };
     }
 
-    private static StackPanel CreateWordQuestionColumn(
-        IReadOnlyList<QuizQuestionItem> items,
+    private static Control CreateWordQuestionCell(
+        QuizQuestionItem item,
         bool isAnswerSheet,
         IBrush answerRedBrush,
         IBrush lineBrush)
     {
-        var column = new StackPanel { Spacing = 8 };
-
-        for (int i = 0; i < items.Count; i++)
+        var questionText = new TextBlock
         {
-            var item = items[i];
+            Text = $"{item.NumberInSection}. {item.Question}",
+            FontSize = 11,
+            Foreground = Brushes.Black,
+            TextWrapping = TextWrapping.Wrap,
+        };
 
-            if (item.ShowSectionHeader && !string.IsNullOrEmpty(item.SectionHeaderText))
+        var answerSlot = new Border
+        {
+            Margin = new Thickness(10, 2, 0, 0),
+            Padding = new Thickness(2, 0, 2, 2),
+            MinHeight = 20,
+            BorderBrush = lineBrush,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = new TextBlock
             {
-                column.Children.Add(new TextBlock
-                {
-                    Text = item.SectionHeaderText,
-                    FontSize = 11.5,
-                    FontWeight = FontWeight.Bold,
-                    Foreground = Brushes.Black,
-                    Margin = i > 0 ? new Thickness(0, 6, 0, 0) : new Thickness(0),
-                });
-            }
-
-            var questionText = new TextBlock
-            {
-                Text = $"{item.NumberInSection}. {item.Question}",
+                Text = isAnswerSheet ? item.Answer : string.Empty,
                 FontSize = 11,
-                Foreground = Brushes.Black,
+                Foreground = answerRedBrush,
+                VerticalAlignment = VerticalAlignment.Bottom,
                 TextWrapping = TextWrapping.Wrap,
-            };
+            },
+        };
 
-            var answerSlot = new Border
-            {
-                Margin = new Thickness(10, 2, 0, 0),
-                Padding = new Thickness(2, 0, 2, 2),
-                MinHeight = 20,
-                BorderBrush = lineBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Child = new TextBlock
-                {
-                    Text = isAnswerSheet ? item.Answer : string.Empty,
-                    FontSize = 11,
-                    Foreground = answerRedBrush,
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                    TextWrapping = TextWrapping.Wrap,
-                },
-            };
+        var cellGrid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            RowSpacing = 2,
+        };
+        Grid.SetRow(questionText, 0);
+        Grid.SetRow(answerSlot, 1);
+        cellGrid.Children.Add(questionText);
+        cellGrid.Children.Add(answerSlot);
 
-            column.Children.Add(new StackPanel
-            {
-                Spacing = 2,
-                Children = { questionText, answerSlot },
-            });
-        }
-
-        return column;
+        return cellGrid;
     }
 
     private void CleanupResources()
