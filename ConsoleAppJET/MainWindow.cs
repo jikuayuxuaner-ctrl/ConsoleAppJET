@@ -45,7 +45,7 @@ public class MainWindow : Window
         infoButton.Click += async (_, _) =>
             await ShowMessageAsync(
                 "Informations",
-                "JETmaker ver.0.0.2\n\nUpdated: 2026-12-05");
+                AppInfo.DisplayText);
 
         // タイトル
         var titleLabel = new TextBlock
