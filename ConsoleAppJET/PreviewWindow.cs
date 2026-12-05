@@ -71,7 +71,7 @@ public class PreviewWindow : Window
             HorizontalContentAlignment = HorizontalAlignment.Center,
             IsVisible = format == ExportFormat.Pdf,
         };
-        openExternalButton.Click += (_, _) => OpenCurrentPdfInSystemViewer();
+        openExternalButton.Click += async (_, _) => await OpenCurrentPdfInSystemViewerAsync();
 
         regenerateButton = new Button
         {
@@ -201,6 +201,7 @@ public class PreviewWindow : Window
 
     private async Task RenderPdfPreviewAsync(List<QQ> etoj, List<QQ> jtoe, int generation)
     {
+        currentTempPdfPath = null;
         pageInfoLabel.Text = "PDFプレビューを生成中...";
         openExternalButton.IsEnabled = false;
         regenerateButton.IsEnabled = false;
@@ -210,33 +211,18 @@ public class PreviewWindow : Window
         DisposeBitmaps();
         pagesPanel.Children.Add(new TextBlock
         {
-            Text = "プレビューを生成し、既定のPDFビューアで開いています...",
+            Text = "プレビューを生成しています...",
             Margin = new Thickness(0, 40, 0, 0),
             Foreground = new SolidColorBrush(Color.Parse("#374151")),
         });
 
         try
         {
-            string tempPdfPath = Path.Combine(
-                Path.GetTempPath(),
-                $"JET_preview_{Guid.NewGuid():N}.pdf");
-
             var imageBytesList = await Task.Run(() =>
-            {
-                FileExporter.ExportPdf(etoj, jtoe, tempPdfPath);
-                return FileExporter.RenderPdfPreviewImages(etoj, jtoe);
-            });
+                FileExporter.RenderPdfPreviewImages(etoj, jtoe));
 
             if (generation != renderGeneration)
-            {
-                TryDeleteFile(tempPdfPath);
                 return;
-            }
-
-            tempPdfFiles.Add(tempPdfPath);
-            currentTempPdfPath = tempPdfPath;
-
-            bool openedExternally = TryOpenInSystemViewer(tempPdfPath);
 
             pagesPanel.Children.Clear();
 
@@ -281,9 +267,7 @@ public class PreviewWindow : Window
                 });
             }
 
-            pageInfoLabel.Text = openedExternally
-                ? $"全 {imageBytesList.Count} ページ（既定アプリでPDFを開きました）"
-                : $"全 {imageBytesList.Count} ページ（既定アプリを起動できませんでした）";
+            pageInfoLabel.Text = $"全 {imageBytesList.Count} ページ（A4 PDFプレビュー）";
 
             openExternalButton.IsEnabled = true;
             saveButton.IsEnabled = true;
@@ -310,13 +294,47 @@ public class PreviewWindow : Window
         }
     }
 
-    private void OpenCurrentPdfInSystemViewer()
+    private async Task OpenCurrentPdfInSystemViewerAsync()
     {
-        if (string.IsNullOrEmpty(currentTempPdfPath) || !File.Exists(currentTempPdfPath))
-            return;
+        int generation = renderGeneration;
+        openExternalButton.IsEnabled = false;
 
-        if (!TryOpenInSystemViewer(currentTempPdfPath))
-            pageInfoLabel.Text = "既定アプリでPDFを開けませんでした。";
+        try
+        {
+            if (string.IsNullOrEmpty(currentTempPdfPath) || !File.Exists(currentTempPdfPath))
+            {
+                var (etoj, jtoe) = SelectedQuestions;
+                string tempPdfPath = Path.Combine(
+                    Path.GetTempPath(),
+                    $"JET_preview_{Guid.NewGuid():N}.pdf");
+
+                await Task.Run(() => FileExporter.ExportPdf(etoj, jtoe, tempPdfPath));
+
+                if (generation != renderGeneration)
+                {
+                    TryDeleteFile(tempPdfPath);
+                    return;
+                }
+
+                tempPdfFiles.Add(tempPdfPath);
+                currentTempPdfPath = tempPdfPath;
+            }
+
+            if (TryOpenInSystemViewer(currentTempPdfPath))
+                pageInfoLabel.Text = "既定アプリでPDFを開きました。";
+            else
+                pageInfoLabel.Text = "既定アプリでPDFを開けませんでした。";
+        }
+        catch
+        {
+            if (generation == renderGeneration)
+                pageInfoLabel.Text = "既定アプリ用のPDF生成に失敗しました。";
+        }
+        finally
+        {
+            if (generation == renderGeneration)
+                openExternalButton.IsEnabled = true;
+        }
     }
 
     private static bool TryOpenInSystemViewer(string filePath)
