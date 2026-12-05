@@ -21,6 +21,27 @@ public class QQ
 
 public static class FileExporter
 {
+    // PDFに使うフォント（Assets/Fonts に同梱、実行ファイルへ埋め込み）
+    private const string PdfFontFamily = "Noto Sans JP";
+
+    private static readonly object FontLock = new();
+    private static bool fontsRegistered;
+
+    private static void RegisterFonts()
+    {
+        lock (FontLock)
+        {
+            if (fontsRegistered)
+                return;
+
+            var assembly = typeof(FileExporter).Assembly;
+            foreach (string name in new[] { "Fonts.NotoSansJP-Regular.otf", "Fonts.NotoSansJP-Bold.otf" })
+                QuestPDF.Drawing.FontManager.RegisterFontFromEmbeddedResource(assembly, name);
+
+            fontsRegistered = true;
+        }
+    }
+
     // PDF出力
     public static void ExportPdf(
         List<QQ> ques,
@@ -28,9 +49,7 @@ public static class FileExporter
         string filePath)
     {
         QuestPDF.Settings.License = LicenseType.Community;
-        QuestPDF.Settings.UseSystemFonts = true;
-        // 環境ごとに存在しないフォント候補があっても止めない（OSごとの日本語フォントをフォールバック指定しているため）
-        QuestPDF.Settings.ThrowOnMissingFontFamilies = false;
+        RegisterFonts();
 
         QuestPDF.Fluent.Document.Create(container =>
         {
@@ -39,7 +58,7 @@ public static class FileExporter
             {
                 page.Size(PageSizes.A4);
                 page.Margin(40);
-                page.DefaultTextStyle(x => x.FontSize(12).FontFamily("Yu Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Meiryo"));
+                page.DefaultTextStyle(x => x.FontSize(12).FontFamily(PdfFontFamily));
 
                 page.Header()
                     .Text("英単語テスト")
@@ -93,7 +112,7 @@ public static class FileExporter
             {
                 page.Size(PageSizes.A4);
                 page.Margin(40);
-                page.DefaultTextStyle(x => x.FontSize(12).FontFamily("Yu Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Meiryo"));
+                page.DefaultTextStyle(x => x.FontSize(12).FontFamily(PdfFontFamily));
 
                 page.Header()
                     .Text("英単語テスト 解答")

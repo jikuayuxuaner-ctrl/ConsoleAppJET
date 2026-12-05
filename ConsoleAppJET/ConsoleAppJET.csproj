@@ -20,6 +20,11 @@
 		<AvaloniaResource Include="JETtool.ico" />
 	</ItemGroup>
 
+	<!-- PDF用フォント（環境依存を避けるため実行ファイルに埋め込む） -->
+	<ItemGroup>
+		<EmbeddedResource Include="Assets\Fonts\*.otf" LogicalName="Fonts.%(Filename)%(Extension)" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<PackageReference Include="Avalonia" Version="11.3.9" />
 		<PackageReference Include="Avalonia.Desktop" Version="11.3.9" />
