@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="ConsoleAppJET/ConsoleAppJET.csproj" />
+  <Project Path="JET.Tests/JET.Tests.csproj" Id="d7420b4c-eb1e-4689-b72b-2fa8242e1dd7" />
 </Solution>
