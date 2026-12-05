@@ -76,5 +76,6 @@ public class AppInfoTests
         Assert.Contains($"ver.{AppInfo.Version}", text);
         Assert.Contains("ver.0.0.5", text);
         Assert.Contains("ver.0.0.1", text);
+        Assert.Contains("ver.0.0.0  (2026-12-01)", text);
     }
 }

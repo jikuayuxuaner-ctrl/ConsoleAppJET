@@ -212,7 +212,7 @@ public static class FileExporter
 
                 // 名前・点数記入欄（右寄せ・下線区切り）
                 col.Item()
-                    .PaddingBottom(8)
+                    .PaddingBottom(10)
                     .BorderBottom(0.75f)
                     .BorderColor($"#{BorderGrayHex}")
                     .PaddingBottom(2)
@@ -226,8 +226,8 @@ public static class FileExporter
                     var section = sheet.Sections[s];
 
                     col.Item()
-                        .PaddingTop(s > 0 ? 6 : 0)
-                        .PaddingBottom(3)
+                        .PaddingTop(s > 0 ? 10 : 2)
+                        .PaddingBottom(6)
                         .Text(section.HeaderText)
                         .FontSize(11)
                         .Bold();
@@ -246,16 +246,16 @@ public static class FileExporter
                         {
                             // 問題文行（左右同じ開始高さ）
                             table.Cell().Row(rowIndex).Column(1)
-                                .PaddingTop(1)
-                                .PaddingBottom(2)
+                                .PaddingTop(2)
+                                .PaddingBottom(4)
                                 .Text($"{rowData.Left.NumberInSection}. {rowData.Left.Question}")
                                 .FontSize(10.5f);
 
                             if (rowData.Right != null)
                             {
                                 table.Cell().Row(rowIndex).Column(3)
-                                    .PaddingTop(1)
-                                    .PaddingBottom(2)
+                                    .PaddingTop(2)
+                                    .PaddingBottom(4)
                                     .Text($"{rowData.Right.NumberInSection}. {rowData.Right.Question}")
                                     .FontSize(10.5f);
                             }
@@ -294,11 +294,11 @@ public static class FileExporter
     {
         var answerText = container
             .PaddingLeft(9)
-            .PaddingTop(1)
-            .PaddingBottom(5)
+            .PaddingTop(4)
+            .PaddingBottom(14)
             .BorderBottom(0.75f)
             .BorderColor($"#{BorderGrayHex}")
-            .PaddingBottom(2)
+            .PaddingBottom(3)
             .Text(isAnswerSheet ? item.Answer : "　")
             .FontSize(10.5f);
 
@@ -409,7 +409,7 @@ public static class FileExporter
             fontSizeHalfPoints: 21,
             justification: JustificationValues.Right,
             bottomBorderColor: BorderGrayHex,
-            spacingAfterTwips: 160));
+            spacingAfterTwips: 200));
 
         // セクションごとに全幅見出し＋行単位の2カラムテーブル（左右の高さが常に一致）
         for (int s = 0; s < sheet.Sections.Count; s++)
@@ -420,8 +420,8 @@ public static class FileExporter
                 section.HeaderText,
                 bold: true,
                 fontSizeHalfPoints: 22,
-                spacingBeforeTwips: s > 0 ? 120 : 0,
-                spacingAfterTwips: 60));
+                spacingBeforeTwips: s > 0 ? 200 : 40,
+                spacingAfterTwips: 120));
 
             var table = new Table();
             table.AppendChild(new TableProperties(
@@ -481,8 +481,8 @@ public static class FileExporter
             $"{item.NumberInSection}. {item.Question}",
             bold: false,
             fontSizeHalfPoints: 21,
-            spacingBeforeTwips: 20,
-            spacingAfterTwips: 40));
+            spacingBeforeTwips: 40,
+            spacingAfterTwips: 80));
 
         // すぐ下の解答欄（解答用紙は赤字で模範解答を記入）
         cell.AppendChild(CreateWordParagraph(
@@ -492,8 +492,8 @@ public static class FileExporter
             colorHex: isAnswerSheet ? AnswerRedHex : null,
             bottomBorderColor: BorderGrayHex,
             leftIndentTwips: 180,
-            spacingBeforeTwips: 20,
-            spacingAfterTwips: 100));
+            spacingBeforeTwips: 80,
+            spacingAfterTwips: 280));
 
         return cell;
     }
