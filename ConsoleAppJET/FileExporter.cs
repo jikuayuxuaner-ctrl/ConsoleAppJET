@@ -30,15 +30,21 @@ public sealed record QuizQuestionItem(
     QuizSectionKind Section,
     int NumberInSection,
     string Question,
-    string Answer,
-    bool ShowSectionHeader,
-    string? SectionHeaderText);
+    string Answer);
+
+public sealed record QuizQuestionRow(
+    QuizQuestionItem Left,
+    QuizQuestionItem? Right);
+
+public sealed record QuizSheetSection(
+    QuizSectionKind Kind,
+    string HeaderText,
+    IReadOnlyList<QuizQuestionRow> Rows);
 
 public sealed record QuizSheetPage(
     int PageNumber,
     int TotalPages,
-    IReadOnlyList<QuizQuestionItem> LeftColumn,
-    IReadOnlyList<QuizQuestionItem> RightColumn);
+    IReadOnlyList<QuizSheetSection> Sections);
 
 public sealed record QuizDocumentModel(
     string Title,
@@ -50,8 +56,9 @@ public static class FileExporter
 {
     public const string DefaultTitle = "英単語テスト";
     public const int MaxQuestionsPerPage = 20;
-    public const int QuestionsPerColumn = 10;
     public const string AnswerRedHex = "CC0000";
+    public const string BorderGrayHex = "666666";
+    public const string PageNumberGrayHex = "555555";
 
     // PDFに使うフォント（Assets/Fonts に同梱、実行ファイルへ埋め込み）
     private const string PdfFontFamily = "Noto Sans JP";
@@ -77,7 +84,11 @@ public static class FileExporter
     public static string ResolveTitle(string? title) =>
         string.IsNullOrWhiteSpace(title) ? DefaultTitle : title.Trim();
 
-    // PDF・Word・プレビュー共通の小テスト構成を作成（1ページ最大20問、複数枚時のみページ番号あり）
+    public static string FormatHeaderMetaLine(int totalQuestions) =>
+        $"名前：＿＿＿＿＿＿＿＿＿＿＿＿　　点数：＿＿＿＿ / {totalQuestions}";
+
+    // PDF・Word・プレビュー共通の小テスト構成を作成
+    // （1ページ最大20問、セクション見出し全幅＋左→右の横並び2カラム、複数枚時のみページ番号あり）
     public static QuizDocumentModel BuildQuizDocument(
         List<QQ> etoJ,
         List<QQ> jtoE,
@@ -85,19 +96,17 @@ public static class FileExporter
     {
         string resolvedTitle = ResolveTitle(title);
 
-        var flatItems = new List<(QuizSectionKind Section, int Number, string Question, string Answer)>(
-            etoJ.Count + jtoE.Count);
+        var flatItems = new List<QuizQuestionItem>(etoJ.Count + jtoE.Count);
 
         for (int i = 0; i < etoJ.Count; i++)
-            flatItems.Add((QuizSectionKind.EtoJ, i + 1, etoJ[i].Qt, etoJ[i].As));
+            flatItems.Add(new QuizQuestionItem(QuizSectionKind.EtoJ, i + 1, etoJ[i].Qt, etoJ[i].As));
 
         for (int i = 0; i < jtoE.Count; i++)
-            flatItems.Add((QuizSectionKind.JtoE, i + 1, jtoE[i].Qt, jtoE[i].As));
+            flatItems.Add(new QuizQuestionItem(QuizSectionKind.JtoE, i + 1, jtoE[i].Qt, jtoE[i].As));
 
         int totalPages = Math.Max(1, (flatItems.Count + MaxQuestionsPerPage - 1) / MaxQuestionsPerPage);
         bool showPageNumbers = totalPages > 1;
         var pages = new List<QuizSheetPage>(totalPages);
-
         var startedSections = new HashSet<QuizSectionKind>();
 
         for (int pageIndex = 0; pageIndex < totalPages; pageIndex++)
@@ -105,41 +114,41 @@ public static class FileExporter
             int start = pageIndex * MaxQuestionsPerPage;
             int count = Math.Min(MaxQuestionsPerPage, Math.Max(0, flatItems.Count - start));
 
-            var pageItems = new List<QuizQuestionItem>(count);
-            QuizSectionKind? lastSectionOnPage = null;
+            var sections = new List<QuizSheetSection>();
+            int cursor = start;
+            int end = start + count;
 
-            for (int i = 0; i < count; i++)
+            while (cursor < end)
             {
-                var raw = flatItems[start + i];
-                bool showHeader = lastSectionOnPage != raw.Section;
-                string? headerText = null;
+                QuizSectionKind sectionKind = flatItems[cursor].Section;
+                var sectionItems = new List<QuizQuestionItem>();
 
-                if (showHeader)
+                while (cursor < end && flatItems[cursor].Section == sectionKind)
                 {
-                    bool isContinuation = startedSections.Contains(raw.Section);
-                    headerText = GetSectionHeaderText(raw.Section, isContinuation);
+                    sectionItems.Add(flatItems[cursor]);
+                    cursor++;
                 }
 
-                startedSections.Add(raw.Section);
-                lastSectionOnPage = raw.Section;
+                bool isContinuation = startedSections.Contains(sectionKind);
+                startedSections.Add(sectionKind);
+                string headerText = GetSectionHeaderText(sectionKind, isContinuation);
 
-                pageItems.Add(new QuizQuestionItem(
-                    raw.Section,
-                    raw.Number,
-                    raw.Question,
-                    raw.Answer,
-                    showHeader,
-                    headerText));
+                // 横書き順（左→右）で2問ずつ1行にまとめる
+                var rows = new List<QuizQuestionRow>((sectionItems.Count + 1) / 2);
+                for (int i = 0; i < sectionItems.Count; i += 2)
+                {
+                    QuizQuestionItem left = sectionItems[i];
+                    QuizQuestionItem? right = i + 1 < sectionItems.Count ? sectionItems[i + 1] : null;
+                    rows.Add(new QuizQuestionRow(left, right));
+                }
+
+                sections.Add(new QuizSheetSection(sectionKind, headerText, rows));
             }
-
-            var leftColumn = pageItems.Take(QuestionsPerColumn).ToList();
-            var rightColumn = pageItems.Skip(QuestionsPerColumn).ToList();
 
             pages.Add(new QuizSheetPage(
                 pageIndex + 1,
                 totalPages,
-                leftColumn,
-                rightColumn));
+                sections));
         }
 
         return new QuizDocumentModel(
@@ -188,129 +197,113 @@ public static class FileExporter
         container.Page(page =>
         {
             page.Size(PageSizes.A4);
-            page.Margin(32);
+            page.Margin(36);
             page.DefaultTextStyle(x => x.FontSize(10.5f).FontFamily(PdfFontFamily));
 
-            // 最上部：タイトル・名前・点数欄
-            page.Header()
-                .PaddingBottom(10)
-                .BorderBottom(1)
-                .BorderColor(Colors.Grey.Darken1)
-                .Column(header =>
-                {
-                    header.Spacing(6);
+            // Word出力と完全統一のレイアウト（タイトル → 名前/点数欄 → セクション見出し＋左右揃い横並び2カラム → 複数枚時のみページ番号）
+            page.Content().Column(col =>
+            {
+                // タイトル
+                col.Item()
+                    .PaddingBottom(4)
+                    .Text(pageTitle)
+                    .FontSize(17)
+                    .Bold();
 
-                    header.Item()
-                        .Text(pageTitle)
-                        .FontSize(18)
+                // 名前・点数記入欄（右寄せ・下線区切り）
+                col.Item()
+                    .PaddingBottom(8)
+                    .BorderBottom(0.75f)
+                    .BorderColor($"#{BorderGrayHex}")
+                    .PaddingBottom(2)
+                    .AlignRight()
+                    .Text(FormatHeaderMetaLine(model.TotalQuestions))
+                    .FontSize(10.5f);
+
+                // セクションごとに全幅見出し＋左右同じ高さの2カラムテーブル
+                for (int s = 0; s < sheet.Sections.Count; s++)
+                {
+                    var section = sheet.Sections[s];
+
+                    col.Item()
+                        .PaddingTop(s > 0 ? 6 : 0)
+                        .PaddingBottom(3)
+                        .Text(section.HeaderText)
+                        .FontSize(11)
                         .Bold();
 
-                    header.Item().Row(row =>
+                    col.Item().Table(table =>
                     {
-                        row.RelativeItem();
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.RelativeColumn(48);
+                            columns.RelativeColumn(4);
+                            columns.RelativeColumn(48);
+                        });
 
-                        row.ConstantItem(36)
-                            .AlignBottom()
-                            .Text("名前")
-                            .FontSize(10.5f);
+                        uint rowIndex = 1;
+                        foreach (var rowData in section.Rows)
+                        {
+                            // 問題文行（左右同じ開始高さ）
+                            table.Cell().Row(rowIndex).Column(1)
+                                .PaddingTop(1)
+                                .PaddingBottom(2)
+                                .Text($"{rowData.Left.NumberInSection}. {rowData.Left.Question}")
+                                .FontSize(10.5f);
 
-                        row.ConstantItem(175)
-                            .MinHeight(18)
-                            .BorderBottom(0.8f)
-                            .BorderColor(Colors.Grey.Darken2);
+                            if (rowData.Right != null)
+                            {
+                                table.Cell().Row(rowIndex).Column(3)
+                                    .PaddingTop(1)
+                                    .PaddingBottom(2)
+                                    .Text($"{rowData.Right.NumberInSection}. {rowData.Right.Question}")
+                                    .FontSize(10.5f);
+                            }
 
-                        row.ConstantItem(18);
+                            rowIndex++;
 
-                        row.ConstantItem(36)
-                            .AlignBottom()
-                            .Text("点数")
-                            .FontSize(10.5f);
+                            // 解答欄行（片方が複数行になっても下線の高さが左右完全一致）
+                            ComposePdfAnswerCell(table.Cell().Row(rowIndex).Column(1), rowData.Left, isAnswerSheet);
 
-                        row.ConstantItem(55)
-                            .MinHeight(18)
-                            .BorderBottom(0.8f)
-                            .BorderColor(Colors.Grey.Darken2);
+                            if (rowData.Right != null)
+                                ComposePdfAnswerCell(table.Cell().Row(rowIndex).Column(3), rowData.Right, isAnswerSheet);
 
-                        row.AutoItem()
-                            .PaddingLeft(4)
-                            .AlignBottom()
-                            .Text($"/ {model.TotalQuestions}")
-                            .FontSize(10.5f);
+                            rowIndex++;
+                        }
                     });
-                });
+                }
 
-            // 本文：2カラム（左10問・右10問、各問題のすぐ下に解答欄）
-            page.Content()
-                .PaddingTop(10)
-                .Row(row =>
+                // 複数枚のときのみページ番号を出力
+                if (model.ShowPageNumbers)
                 {
-                    row.RelativeItem().Column(col =>
-                        ComposePdfQuestionColumn(col, sheet.LeftColumn, isAnswerSheet));
-
-                    row.ConstantItem(20);
-
-                    row.RelativeItem().Column(col =>
-                        ComposePdfQuestionColumn(col, sheet.RightColumn, isAnswerSheet));
-                });
-
-            // 複数枚のときのみページ番号を表示
-            if (model.ShowPageNumbers)
-            {
-                page.Footer()
-                    .PaddingTop(6)
-                    .AlignCenter()
-                    .Text($"{sheet.PageNumber} / {sheet.TotalPages}")
-                    .FontSize(10)
-                    .FontColor(Colors.Grey.Darken1);
-            }
+                    col.Item()
+                        .PaddingTop(6)
+                        .AlignCenter()
+                        .Text($"{sheet.PageNumber} / {sheet.TotalPages}")
+                        .FontSize(10)
+                        .FontColor($"#{PageNumberGrayHex}");
+                }
+            });
         });
     }
 
-    private static void ComposePdfQuestionColumn(
-        ColumnDescriptor column,
-        IReadOnlyList<QuizQuestionItem> items,
+    private static void ComposePdfAnswerCell(
+        IContainer container,
+        QuizQuestionItem item,
         bool isAnswerSheet)
     {
-        column.Spacing(6);
+        var answerText = container
+            .PaddingLeft(9)
+            .PaddingTop(1)
+            .PaddingBottom(5)
+            .BorderBottom(0.75f)
+            .BorderColor($"#{BorderGrayHex}")
+            .PaddingBottom(2)
+            .Text(isAnswerSheet ? item.Answer : "　")
+            .FontSize(10.5f);
 
-        for (int i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-
-            if (item.ShowSectionHeader && !string.IsNullOrEmpty(item.SectionHeaderText))
-            {
-                column.Item()
-                    .PaddingTop(i > 0 ? 4 : 0)
-                    .Text(item.SectionHeaderText)
-                    .FontSize(11)
-                    .Bold();
-            }
-
-            column.Item().Column(qCol =>
-            {
-                qCol.Spacing(2);
-
-                qCol.Item()
-                    .Text($"{item.NumberInSection}. {item.Question}")
-                    .FontSize(10.5f);
-
-                var answerBox = qCol.Item()
-                    .PaddingLeft(12)
-                    .MinHeight(20)
-                    .BorderBottom(0.8f)
-                    .BorderColor(Colors.Grey.Darken1)
-                    .PaddingBottom(2)
-                    .AlignBottom();
-
-                if (isAnswerSheet)
-                {
-                    answerBox
-                        .Text(item.Answer)
-                        .FontSize(10.5f)
-                        .FontColor($"#{AnswerRedHex}");
-                }
-            });
-        }
+        if (isAnswerSheet)
+            answerText.FontColor($"#{AnswerRedHex}");
     }
 
     // PDF出力
@@ -343,7 +336,7 @@ public static class FileExporter
             .ToList();
     }
 
-    // Word出力（小テスト形式：2カラム・解答欄・赤字模範解答・20問ごと改ページ）
+    // Word出力（小テスト形式：セクション見出し全幅＋左右高さ揃え横並び2カラム・解答欄・赤字模範解答・20問ごと改ページ）
     public static void ExportWord(
         List<QQ> questions,
         List<QQ> japaneseToEnglish,
@@ -411,31 +404,47 @@ public static class FileExporter
 
         // 名前・点数記入欄（下線区切り）
         body.AppendChild(CreateWordParagraph(
-            $"名前：＿＿＿＿＿＿＿＿＿＿＿＿　　点数：＿＿＿＿ / {model.TotalQuestions}",
+            FormatHeaderMetaLine(model.TotalQuestions),
             bold: false,
             fontSizeHalfPoints: 21,
             justification: JustificationValues.Right,
-            bottomBorderColor: "666666",
+            bottomBorderColor: BorderGrayHex,
             spacingAfterTwips: 160));
 
-        // 2カラム問題・解答欄テーブル
-        var table = new Table();
-        table.AppendChild(new TableProperties(
-            new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
-            new TableBorders(
-                new TopBorder { Val = BorderValues.None },
-                new BottomBorder { Val = BorderValues.None },
-                new LeftBorder { Val = BorderValues.None },
-                new RightBorder { Val = BorderValues.None },
-                new InsideHorizontalBorder { Val = BorderValues.None },
-                new InsideVerticalBorder { Val = BorderValues.None })));
+        // セクションごとに全幅見出し＋行単位の2カラムテーブル（左右の高さが常に一致）
+        for (int s = 0; s < sheet.Sections.Count; s++)
+        {
+            var section = sheet.Sections[s];
 
-        var row = new TableRow();
-        row.AppendChild(CreateWordQuestionCell(sheet.LeftColumn, isAnswerSheet, widthPct: "2400"));
-        row.AppendChild(CreateWordSpacerCell(widthPct: "200"));
-        row.AppendChild(CreateWordQuestionCell(sheet.RightColumn, isAnswerSheet, widthPct: "2400"));
-        table.AppendChild(row);
-        body.AppendChild(table);
+            body.AppendChild(CreateWordParagraph(
+                section.HeaderText,
+                bold: true,
+                fontSizeHalfPoints: 22,
+                spacingBeforeTwips: s > 0 ? 120 : 0,
+                spacingAfterTwips: 60));
+
+            var table = new Table();
+            table.AppendChild(new TableProperties(
+                new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
+                new TableBorders(
+                    new TopBorder { Val = BorderValues.None },
+                    new BottomBorder { Val = BorderValues.None },
+                    new LeftBorder { Val = BorderValues.None },
+                    new RightBorder { Val = BorderValues.None },
+                    new InsideHorizontalBorder { Val = BorderValues.None },
+                    new InsideVerticalBorder { Val = BorderValues.None })));
+
+            foreach (var rowData in section.Rows)
+            {
+                var tableRow = new TableRow();
+                tableRow.AppendChild(CreateWordQuestionCell(rowData.Left, isAnswerSheet, widthPct: "2400"));
+                tableRow.AppendChild(CreateWordSpacerCell(widthPct: "200"));
+                tableRow.AppendChild(CreateWordQuestionCell(rowData.Right, isAnswerSheet, widthPct: "2400"));
+                table.AppendChild(tableRow);
+            }
+
+            body.AppendChild(table);
+        }
 
         // 複数枚のときのみページ番号を出力
         if (model.ShowPageNumbers)
@@ -445,14 +454,14 @@ public static class FileExporter
                 bold: false,
                 fontSizeHalfPoints: 20,
                 justification: JustificationValues.Center,
-                colorHex: "555555",
+                colorHex: PageNumberGrayHex,
                 spacingBeforeTwips: 120,
                 spacingAfterTwips: 0));
         }
     }
 
     private static TableCell CreateWordQuestionCell(
-        IReadOnlyList<QuizQuestionItem> items,
+        QuizQuestionItem? item,
         bool isAnswerSheet,
         string widthPct)
     {
@@ -461,45 +470,30 @@ public static class FileExporter
                 new TableCellWidth { Width = widthPct, Type = TableWidthUnitValues.Pct },
                 new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Top }));
 
-        if (items.Count == 0)
+        if (item == null)
         {
             cell.AppendChild(new Paragraph());
             return cell;
         }
 
-        for (int i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
+        // 問題文
+        cell.AppendChild(CreateWordParagraph(
+            $"{item.NumberInSection}. {item.Question}",
+            bold: false,
+            fontSizeHalfPoints: 21,
+            spacingBeforeTwips: 20,
+            spacingAfterTwips: 40));
 
-            if (item.ShowSectionHeader && !string.IsNullOrEmpty(item.SectionHeaderText))
-            {
-                cell.AppendChild(CreateWordParagraph(
-                    item.SectionHeaderText,
-                    bold: true,
-                    fontSizeHalfPoints: 22,
-                    spacingBeforeTwips: i > 0 ? 100 : 0,
-                    spacingAfterTwips: 60));
-            }
-
-            // 問題文
-            cell.AppendChild(CreateWordParagraph(
-                $"{item.NumberInSection}. {item.Question}",
-                bold: false,
-                fontSizeHalfPoints: 21,
-                spacingBeforeTwips: 20,
-                spacingAfterTwips: 40));
-
-            // すぐ下の解答欄（解答用紙は赤字で模範解答を記入）
-            cell.AppendChild(CreateWordParagraph(
-                isAnswerSheet ? item.Answer : "　",
-                bold: false,
-                fontSizeHalfPoints: 21,
-                colorHex: isAnswerSheet ? AnswerRedHex : null,
-                bottomBorderColor: "666666",
-                leftIndentTwips: 180,
-                spacingBeforeTwips: 20,
-                spacingAfterTwips: 100));
-        }
+        // すぐ下の解答欄（解答用紙は赤字で模範解答を記入）
+        cell.AppendChild(CreateWordParagraph(
+            isAnswerSheet ? item.Answer : "　",
+            bold: false,
+            fontSizeHalfPoints: 21,
+            colorHex: isAnswerSheet ? AnswerRedHex : null,
+            bottomBorderColor: BorderGrayHex,
+            leftIndentTwips: 180,
+            spacingBeforeTwips: 20,
+            spacingAfterTwips: 100));
 
         return cell;
     }
