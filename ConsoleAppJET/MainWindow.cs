@@ -58,7 +58,7 @@ public class MainWindow : Window
         // ファイル読み込み
         var loadButton = new Button
         {
-            Content = "text.file",
+            Content = "ファイルを選択",
             Width = 200,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -67,7 +67,7 @@ public class MainWindow : Window
 
         fileLabel = new TextBlock
         {
-            Text = "text.fileを選択してください",
+            Text = "text / Wordファイルを選択してください",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
 
@@ -148,16 +148,18 @@ public class MainWindow : Window
         grid.Children.Add(control);
     }
 
-    // 単語ファイル読み込み
+    // 単語ファイル読み込み（text / Word）
     private async void LoadButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "text.fileを選択",
+            Title = "単語ファイルを選択",
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
+                new FilePickerFileType("対応ファイル (*.txt, *.docx)") { Patterns = new[] { "*.txt", "*.docx" } },
                 new FilePickerFileType("テキストファイル (*.txt)") { Patterns = new[] { "*.txt" } },
+                new FilePickerFileType("Wordファイル (*.docx)") { Patterns = new[] { "*.docx" } },
             },
         });
 
@@ -169,9 +171,7 @@ public class MainWindow : Window
             words.Clear();
 
             await using var stream = await files[0].OpenReadAsync();
-            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
-
-            words.AddRange(await WordParser.ParseAsync(reader));
+            words.AddRange(await WordParser.ParseFileAsync(stream, files[0].Name));
 
             fileLabel.Text = $"{files[0].Name}（{words.Count}単語）";
 
@@ -191,7 +191,7 @@ public class MainWindow : Window
     {
         if (words.Count == 0)
         {
-            await ShowMessageAsync("Error", "ER003:textfileを読み込んでください");
+            await ShowMessageAsync("Error", "ER003:単語ファイル（text / Word）を読み込んでください");
             return null;
         }
 

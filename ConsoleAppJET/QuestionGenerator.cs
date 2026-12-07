@@ -9,7 +9,7 @@ public static class QuestionGenerator
         Random? random = null)
     {
         if (words.Count == 0)
-            throw new InvalidOperationException("ER003:textfileを読み込んでください");
+            throw new InvalidOperationException("ER003:単語ファイル（text / Word）を読み込んでください");
 
         if (eCount < 0)
             throw new ArgumentOutOfRangeException(nameof(eCount), "出題数は0以上で指定してください。");
