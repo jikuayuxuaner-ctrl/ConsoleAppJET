@@ -9,6 +9,7 @@ namespace ConsoleAppJET;
 public class MainWindow : Window
 {
     private readonly List<(string English, string Japanese)> words = new();
+    private readonly List<string> loadedFileNames = new();
 
     private readonly TextBlock fileLabel;
     private readonly TextBox titleBox;
@@ -55,19 +56,34 @@ public class MainWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
         };
 
-        // ファイル読み込み
+        // ファイル読み込み（複数選択・追加読み込み対応）
         var loadButton = new Button
         {
             Content = "ファイルを選択",
-            Width = 200,
+            Width = 170,
             HorizontalContentAlignment = HorizontalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
         };
-        loadButton.Click += LoadButton_Click;
+        loadButton.Click += async (_, _) => await LoadFilesAsync(append: false);
+
+        var addFilesButton = new Button
+        {
+            Content = "ファイルを追加",
+            Width = 150,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        addFilesButton.Click += async (_, _) => await LoadFilesAsync(append: true);
+
+        var fileButtonPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Children = { loadButton, addFilesButton },
+        };
 
         fileLabel = new TextBlock
         {
-            Text = "text / Wordファイルを選択してください",
+            Text = WordParser.FormatLoadedFilesSummary(loadedFileNames, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
 
@@ -116,7 +132,7 @@ public class MainWindow : Window
             Spacing = 20,
             Margin = new Thickness(0, 32, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Children = { titleLabel, loadButton, fileLabel, countGrid, exportPanel },
+            Children = { titleLabel, fileButtonPanel, fileLabel, countGrid, exportPanel },
         };
 
         Content = new Grid { Children = { mainPanel, infoButton } };
@@ -148,18 +164,18 @@ public class MainWindow : Window
         grid.Children.Add(control);
     }
 
-    // 単語ファイル読み込み（text / Word）
-    private async void LoadButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    // 単語ファイル読み込み（複数選択・追加読み込み対応、text / Word）
+    private async Task LoadFilesAsync(bool append)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "単語ファイルを選択",
-            AllowMultiple = false,
+            Title = append ? "追加する単語ファイルを選択（複数選択可）" : "単語ファイルを選択（複数選択可）",
+            AllowMultiple = true,
             FileTypeFilter = new[]
             {
                 new FilePickerFileType("対応ファイル (*.txt, *.docx)") { Patterns = new[] { "*.txt", "*.docx" } },
-                new FilePickerFileType("テキストファイル (*.txt)") { Patterns = new[] { "*.txt" } },
                 new FilePickerFileType("Wordファイル (*.docx)") { Patterns = new[] { "*.docx" } },
+                new FilePickerFileType("テキストファイル (*.txt)") { Patterns = new[] { "*.txt" } },
             },
         });
 
@@ -168,17 +184,48 @@ public class MainWindow : Window
 
         try
         {
-            words.Clear();
+            var newlyLoaded = new List<(string English, string Japanese)>();
 
-            await using var stream = await files[0].OpenReadAsync();
-            words.AddRange(await WordParser.ParseFileAsync(stream, files[0].Name));
+            foreach (var file in files)
+            {
+                await using var stream = await file.OpenReadAsync();
+                newlyLoaded.AddRange(await WordParser.ParseFileAsync(stream, file.Name));
+            }
 
-            fileLabel.Text = $"{files[0].Name}（{words.Count}単語）";
+            if (!append)
+            {
+                words.Clear();
+                loadedFileNames.Clear();
+            }
 
-            if (words.Count == 0)
+            if (newlyLoaded.Count == 0)
+            {
+                if (!append)
+                    fileLabel.Text = WordParser.FormatLoadedFilesSummary(files.Select(f => f.Name).ToList(), 0);
+
                 await ShowMessageAsync("Error", "ER001:有効なデータがありません。");
-            else
-                await ShowMessageAsync("読み込み完了", $"{words.Count}単語を読み込みました。");
+                return;
+            }
+
+            var (addedWords, skippedCount) = WordParser.MergeUniqueByEnglish(words, newlyLoaded);
+
+            words.AddRange(addedWords);
+            loadedFileNames.AddRange(files.Select(f => f.Name));
+            fileLabel.Text = WordParser.FormatLoadedFilesSummary(loadedFileNames, words.Count);
+
+            string duplicateNote = skippedCount > 0
+                ? $"\n（英単語が完全一致した {skippedCount}件を除外しました）"
+                : string.Empty;
+
+            string message = append
+                ? addedWords.Count == 0
+                    ? $"新しく追加された単語はありませんでした（合計 {words.Count}単語）。{duplicateNote}"
+                    : $"{files.Count}ファイルから {addedWords.Count}単語を追加しました（合計 {words.Count}単語）。{duplicateNote}"
+                : files.Count > 1
+                    ? $"{files.Count}ファイルから合計 {words.Count}単語を読み込みました。{duplicateNote}"
+                    : $"{words.Count}単語を読み込みました。{duplicateNote}";
+
+            await ShowMessageAsync("読み込み完了", message);
         }
         catch (Exception)
         {

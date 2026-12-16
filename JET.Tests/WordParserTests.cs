@@ -174,6 +174,86 @@ public class WordParserTests
         Assert.AreEqual(("school", "学校"), docxResult[0]);
     }
 
+    [TestMethod]
+    public async Task ParseFilesAsync_CombinesMultipleWordAndTextFilesInOrder()
+    {
+        using var docx1 = CreateDocxStream(body =>
+        {
+            body.AppendChild(new Table(
+                new TableRow(CreateCell("Lesson 1", gridSpan: 2)),
+                new TableRow(CreateCell("apple"), CreateCell("リンゴ")),
+                new TableRow(CreateCell("book"), CreateCell("本"))));
+        });
+        using var docx2 = CreateDocxStream(body =>
+        {
+            body.AppendChild(new Table(
+                new TableRow(CreateCell("Lesson 2", gridSpan: 3)),
+                new TableRow(CreateCell("flute", gridSpan: 2), CreateCell("フルート"))));
+        });
+        using var txt = new MemoryStream(Encoding.UTF8.GetBytes("school,学校\n"));
+
+        var result = await WordParser.ParseFilesAsync(
+        [
+            (docx1, "grade1.docx"),
+            (docx2, "grade2.docx"),
+            (txt, "extra.txt"),
+        ]);
+
+        Assert.AreEqual(4, result.Count);
+        Assert.AreEqual(("apple", "リンゴ"), result[0]);
+        Assert.AreEqual(("book", "本"), result[1]);
+        Assert.AreEqual(("flute", "フルート"), result[2]);
+        Assert.AreEqual(("school", "学校"), result[3]);
+    }
+
+    [TestMethod]
+    public void FormatLoadedFilesSummary_FormatsByFileCount()
+    {
+        Assert.AreEqual(
+            "text / Wordファイルを選択してください",
+            WordParser.FormatLoadedFilesSummary([], 0));
+
+        Assert.AreEqual(
+            "grade1.docx（10単語）",
+            WordParser.FormatLoadedFilesSummary(["grade1.docx"], 10));
+
+        Assert.AreEqual(
+            "grade1.docx, grade2.docx（25単語）",
+            WordParser.FormatLoadedFilesSummary(["grade1.docx", "grade2.docx"], 25));
+
+        Assert.AreEqual(
+            "grade1.docx ほか2件（40単語）",
+            WordParser.FormatLoadedFilesSummary(["grade1.docx", "grade2.docx", "grade3.docx"], 40));
+    }
+
+    [TestMethod]
+    public void MergeUniqueByEnglish_ExcludesIncomingExactEnglishMatchOnly()
+    {
+        var existing = new List<(string English, string Japanese)>
+        {
+            ("apple", "リンゴ"),
+            ("big", "大きい"),
+            ("May", "五月"),
+        };
+
+        var incoming = new List<(string English, string Japanese)>
+        {
+            ("apple", "りんご（別の訳）"), // 英単語完全一致 → 除外（既存を優先）
+            ("large", "大きい"),           // 日本語完全一致・英単語異なる → 残す
+            ("may", "～かもしれない"),      // 大文字小文字が異なる（完全一致ではない） → 残す
+            ("book", "本"),                // 新規 → 残す
+            ("book", "書物"),              // 同一追加バッチ内の英単語完全一致 → 後発を除外
+        };
+
+        var (added, skipped) = WordParser.MergeUniqueByEnglish(existing, incoming);
+
+        Assert.AreEqual(2, skipped);
+        Assert.AreEqual(3, added.Count);
+        Assert.AreEqual(("large", "大きい"), added[0]);
+        Assert.AreEqual(("may", "～かもしれない"), added[1]);
+        Assert.AreEqual(("book", "本"), added[2]);
+    }
+
     private static TableCell CreateCell(string text, int? gridSpan = null)
     {
         var cell = new TableCell();
