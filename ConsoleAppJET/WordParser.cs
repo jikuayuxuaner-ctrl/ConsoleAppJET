@@ -81,6 +81,50 @@ public static class WordParser
         return await ParseAsync(reader);
     }
 
+    // 複数ファイル（Word / text 混在可）をまとめて読み込む
+    public static async Task<List<(string English, string Japanese)>> ParseFilesAsync(
+        IEnumerable<(Stream Stream, string FileName)> files)
+    {
+        var result = new List<(string English, string Japanese)>();
+
+        foreach (var (stream, fileName) in files)
+            result.AddRange(await ParseFileAsync(stream, fileName));
+
+        return result;
+    }
+
+    // 英単語の完全一致のみ後発側を除外してマージする（日本語の完全一致は除外しない）
+    public static (List<(string English, string Japanese)> Added, int SkippedDuplicateCount) MergeUniqueByEnglish(
+        IReadOnlyList<(string English, string Japanese)> existingWords,
+        IEnumerable<(string English, string Japanese)> incomingWords)
+    {
+        var seenEnglish = new HashSet<string>(
+            existingWords.Select(w => w.English),
+            StringComparer.Ordinal);
+
+        var added = new List<(string English, string Japanese)>();
+        int skipped = 0;
+
+        foreach (var entry in incomingWords)
+        {
+            if (seenEnglish.Add(entry.English))
+                added.Add(entry);
+            else
+                skipped++;
+        }
+
+        return (added, skipped);
+    }
+
+    public static string FormatLoadedFilesSummary(IReadOnlyList<string> fileNames, int wordCount) =>
+        fileNames.Count switch
+        {
+            0 => "text / Wordファイルを選択してください",
+            1 => $"{fileNames[0]}（{wordCount}単語）",
+            2 => $"{fileNames[0]}, {fileNames[1]}（{wordCount}単語）",
+            _ => $"{fileNames[0]} ほか{fileNames.Count - 1}件（{wordCount}単語）",
+        };
+
     private static List<(string English, string Japanese)> ParseSeekableDocx(Stream seekableStream)
     {
         var result = new List<(string English, string Japanese)>();
