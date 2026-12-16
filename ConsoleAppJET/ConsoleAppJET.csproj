@@ -11,7 +11,7 @@
 
 		<!-- アプリ名・バージョン -->
 		<AssemblyName>JET</AssemblyName>
-		<Version>0.0.6</Version>
+		<Version>0.0.8</Version>
 		<BuildDate Condition="'$(BuildDate)' == ''">$([System.DateTime]::UtcNow.AddHours(9).ToString("yyyy-MM-dd"))</BuildDate>
 
 		<!-- 専用アイコン（Windows の exe 用） -->
@@ -21,6 +21,34 @@
 	<ItemGroup>
 		<AssemblyMetadata Include="BuildDate" Value="$(BuildDate)" />
 	</ItemGroup>
+
+	<!-- Gitのv*タグから過去リリース履歴を自動収集してアセンブリメタデータへ埋め込む -->
+	<Target Name="CollectVersionHistoryFromGit" BeforeTargets="GetAssemblyAttributes">
+		<Exec
+			Condition="'$(VersionHistory)' == '' and '$(OS)' == 'Windows_NT'"
+			Command="git tag --list &quot;v*&quot; --sort=-v:refname --format=&quot;%25%25(refname:short)|%25%25(creatordate:iso-strict)&quot;"
+			ConsoleToMSBuild="true"
+			IgnoreExitCode="true"
+			StandardOutputImportance="Low"
+			StandardErrorImportance="Low">
+			<Output TaskParameter="ConsoleOutput" ItemName="_GitVersionTagLines" />
+		</Exec>
+		<Exec
+			Condition="'$(VersionHistory)' == '' and '$(OS)' != 'Windows_NT'"
+			Command="git tag --list &quot;v*&quot; --sort=-v:refname --format=&quot;%25(refname:short)|%25(creatordate:iso-strict)&quot;"
+			ConsoleToMSBuild="true"
+			IgnoreExitCode="true"
+			StandardOutputImportance="Low"
+			StandardErrorImportance="Low">
+			<Output TaskParameter="ConsoleOutput" ItemName="_GitVersionTagLines" />
+		</Exec>
+		<PropertyGroup Condition="'$(VersionHistory)' == '' and '@(_GitVersionTagLines)' != ''">
+			<VersionHistory>@(_GitVersionTagLines, ',')</VersionHistory>
+		</PropertyGroup>
+		<ItemGroup Condition="'$(VersionHistory)' != ''">
+			<AssemblyMetadata Include="VersionHistory" Value="$(VersionHistory)" />
+		</ItemGroup>
+	</Target>
 
 	<ItemGroup>
 		<AvaloniaResource Include="JETtool.ico" />

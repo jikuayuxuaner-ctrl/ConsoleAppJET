@@ -69,11 +69,45 @@ public class AppInfoTests
     }
 
     [TestMethod]
-    public void DetailedInfoText_ListsCurrentAndPastVersions()
+    public void ParseVersionHistoryMetadata_NormalizesTagsAndConvertsUtcToJst()
+    {
+        // 2026-12-07T17:45:06Z は JST で 2026-12-08
+        const string raw = "v0.0.7|2026-12-07T17:45:06Z,v0.0.6|2026-12-06T03:15:39+09:00,0.0.5|2026-12-06,invalid";
+
+        var entries = AppInfo.ParseVersionHistoryMetadata(raw);
+
+        Assert.AreEqual(3, entries.Count);
+        Assert.AreEqual(new VersionHistoryEntry("0.0.7", "2026-12-08"), entries[0]);
+        Assert.AreEqual(new VersionHistoryEntry("0.0.6", "2026-12-06"), entries[1]);
+        Assert.AreEqual(new VersionHistoryEntry("0.0.5", "2026-12-06"), entries[2]);
+    }
+
+    [TestMethod]
+    public void MergeVersionHistory_DeduplicatesAndSortsSemanticallyDescending()
+    {
+        var merged = AppInfo.MergeVersionHistory(
+            [new("0.0.10", "2026-12-17"), new("0.0.8", "2026-12-10")],
+            [new("0.0.9", "2026-12-12"), new("0.0.8", "2026-12-09"), new("0.0.2", "2026-12-05")]);
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new VersionHistoryEntry("0.0.10", "2026-12-17"),
+                new VersionHistoryEntry("0.0.9", "2026-12-12"),
+                new VersionHistoryEntry("0.0.8", "2026-12-10"),
+                new VersionHistoryEntry("0.0.2", "2026-12-05"),
+            },
+            merged.ToList());
+    }
+
+    [TestMethod]
+    public void DetailedInfoText_ListsCurrentAutoCollectedAndLegacyVersions()
     {
         string text = AppInfo.DetailedInfoText;
 
         Assert.Contains($"ver.{AppInfo.Version}", text);
+        Assert.Contains("ver.0.0.7", text);
+        Assert.Contains("ver.0.0.6", text);
         Assert.Contains("ver.0.0.5", text);
         Assert.Contains("ver.0.0.1", text);
         Assert.Contains("ver.0.0.0  (2026-12-01)", text);
