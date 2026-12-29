@@ -1,6 +1,5 @@
 using JET.Papers;
 using JET.Papers.Parts;
-using JET.Quizzes.Parts;
 
 namespace JET.Quizzes;
 
@@ -33,3 +32,6 @@ public sealed record Quiz(string Title, params IReadOnlyList<QuizPage> Pages)
     private static Page Number(Page sheet, string number) =>
         sheet with { Name = $"{sheet.Name} {number}", Footer = new PageNumber(number) };
 }
+
+// 科目が「ここまでで 1 枚」と決めたまとまり
+public sealed record QuizPage(params IReadOnlyList<Section> Sections);

@@ -1,6 +1,6 @@
 using JET.Papers.Parts;
 
-namespace JET.Quizzes.Parts;
+namespace JET.Quizzes;
 
 // 大問。並べた部品の一つひとつが、番号の付く設問になる
 public sealed record Section(string Heading, int PerRow, params IReadOnlyList<Part> Problems) : Component
@@ -17,4 +17,9 @@ public sealed record Section(string Heading, int PerRow, params IReadOnlyList<Pa
         {
             MaySplit = MaySplit,
         });
+}
+
+public sealed record SectionHeading(string Heading) : Component
+{
+    public override Part Build() => new Text($"【{Heading}】");
 }

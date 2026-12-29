@@ -1,7 +1,6 @@
 using JET.Formats.Pdf;
 using JET.Papers.Parts;
 using JET.Quizzes;
-using JET.Quizzes.Parts;
 using JET.Quizzes.Styles;
 
 namespace JET.Formats.Tests;

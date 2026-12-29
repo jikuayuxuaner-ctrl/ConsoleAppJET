@@ -1,5 +1,4 @@
 using JET.Papers.Parts;
-using JET.Quizzes.Parts;
 
 namespace JET.Quizzes.Tests;
 
