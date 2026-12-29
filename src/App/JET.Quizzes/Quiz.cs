@@ -26,7 +26,11 @@ public sealed record Quiz(string Title, params IReadOnlyList<QuizPage> Pages)
     }
 
     private Page Sheet(string kind, string title, QuizPage page) =>
-        new(kind, new Column([new QuizTitle(title), new NameAndScore(Points), .. page.Sections]));
+        new(kind,
+            new Column(
+                new QuizTitle(title),
+                new NameAndScore(Points),
+                new Column(page.Sections)));
 
     // 呼び名と紙の下の両方に、同じ番号を付ける
     private static Page Number(Page sheet, string number) =>
