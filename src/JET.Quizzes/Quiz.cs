@@ -16,16 +16,20 @@ public sealed record Quiz(string Title, params IReadOnlyList<QuizPage> Pages)
         .. Sheets("解答用紙", $"{Title}（解答）"),
     ]);
 
-    private IEnumerable<Page> Sheets(string kind, string title) =>
-        Pages.Select((page, index) =>
-        {
-            string? number = Pages.Count > 1 ? $"{index + 1} / {Pages.Count}" : null;
+    // 2 枚以上あるときだけ、番号を付ける
+    private IEnumerable<Page> Sheets(string kind, string title)
+    {
+        var sheets = Pages.Select(page => Sheet(kind, title, page));
 
-            return new Page(
-                number is null ? kind : $"{kind} {number}",
-                new Column([new QuizTitle(title), new NameAndScore(Points), .. page.Sections]))
-            {
-                Footer = number is null ? null : new PageNumber(number),
-            };
-        });
+        return Pages.Count > 1
+            ? sheets.Select((sheet, index) => Number(sheet, $"{index + 1} / {Pages.Count}"))
+            : sheets;
+    }
+
+    private Page Sheet(string kind, string title, QuizPage page) =>
+        new(kind, new Column([new QuizTitle(title), new NameAndScore(Points), .. page.Sections]));
+
+    // 呼び名と紙の下の両方に、同じ番号を付ける
+    private static Page Number(Page sheet, string number) =>
+        sheet with { Name = $"{sheet.Name} {number}", Footer = new PageNumber(number) };
 }
