@@ -56,7 +56,7 @@ internal sealed record Sheet(string Text, string Footer, IReadOnlyList<double> U
         Unify(string.Concat(letters.Select(letter => letter.Value))).Replace(" ", "");
 
     // PDF には「犬」が部首の「⽝」として、「長」が「⻑」として入ることがあるので、同じ文字にそろえる
-    private static string Unify(string text) =>
+    public static string Unify(string text) =>
         text.Normalize(NormalizationForm.FormKC).Replace('⻑', '長');
 }
 
