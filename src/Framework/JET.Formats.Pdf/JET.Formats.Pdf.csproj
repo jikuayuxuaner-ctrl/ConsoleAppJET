@@ -8,7 +8,7 @@
 
   <!-- フォントは古いアプリと同じファイルを使う。古いアプリを消すときに Fonts/ へ移す -->
   <ItemGroup>
-    <EmbeddedResource Include="..\..\ConsoleAppJET\Assets\Fonts\*.otf" LogicalName="Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\ConsoleAppJET\Assets\Fonts\*.otf" LogicalName="Fonts.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

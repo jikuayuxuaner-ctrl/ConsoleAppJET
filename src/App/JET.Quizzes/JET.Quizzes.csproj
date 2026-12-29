@@ -7,8 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\JET.Formats.Pdf\JET.Formats.Pdf.csproj" />
-    <ProjectReference Include="..\JET.Quizzes\JET.Quizzes.csproj" />
+    <ProjectReference Include="..\..\Framework\JET.Papers\JET.Papers.csproj" />
   </ItemGroup>
 
 </Project>

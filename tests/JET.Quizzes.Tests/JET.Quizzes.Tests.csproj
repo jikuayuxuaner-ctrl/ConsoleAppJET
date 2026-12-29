@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\JET.Quizzes\JET.Quizzes.csproj" />
+    <ProjectReference Include="..\..\src\App\JET.Quizzes\JET.Quizzes.csproj" />
   </ItemGroup>
 
   <ItemGroup>

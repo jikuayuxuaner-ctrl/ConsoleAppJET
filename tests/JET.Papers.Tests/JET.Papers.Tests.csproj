@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\JET.Papers\JET.Papers.csproj" />
+    <ProjectReference Include="..\..\src\Framework\JET.Papers\JET.Papers.csproj" />
   </ItemGroup>
 
   <ItemGroup>
