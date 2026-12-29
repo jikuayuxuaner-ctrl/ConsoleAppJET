@@ -5,6 +5,7 @@
   <Project Path="src/JET.Formats/JET.Formats.csproj" />
   <Project Path="src/JET.Formats.Pdf/JET.Formats.Pdf.csproj" />
   <Project Path="src/JET.Quizzes/JET.Quizzes.csproj" />
+  <Project Path="src/JET.Quizzes.Styles/JET.Quizzes.Styles.csproj" />
   <Project Path="tests/JET.Papers.Tests/JET.Papers.Tests.csproj" />
   <Project Path="tests/JET.Formats.Tests/JET.Formats.Tests.csproj" />
   <Project Path="tests/JET.Quizzes.Tests/JET.Quizzes.Tests.csproj" />

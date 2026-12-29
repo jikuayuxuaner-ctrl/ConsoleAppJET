@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\JET.Formats.Pdf\JET.Formats.Pdf.csproj" />
+    <ProjectReference Include="..\..\src\JET.Quizzes.Styles\JET.Quizzes.Styles.csproj" />
   </ItemGroup>
 
   <ItemGroup>
