@@ -24,15 +24,27 @@ public sealed class DocxWriterTests
     }
 
     [TestMethod]
-    public void 片方だけ段数が多くても_最後の段は同じ行に並び_マスの下に寄せる()
+    public void 片方だけ段数が多くても_最後の段は同じ行に並ぶ()
     {
         var hinted = new Column(new Text("dog"), new Text("hint"), new Lined("DD"));
 
         var table = Print(new Grid(PerRow: 2, Ask("apple", "AA"), hinted)).Tables.Single();
 
         Assert.AreEqual("[][dog]\n[apple][hint]\n[AA][DD]", Draw(table));
-        Assert.IsTrue(table.Descendants<TableCell>().All(cell =>
-            cell.TableCellProperties!.TableCellVerticalAlignment!.Val! == TableVerticalAlignmentValues.Bottom));
+    }
+
+    [TestMethod]
+    public void 下に寄せるのは最後の段だけで_ほかの段は番号の高さがそろうように上に寄せる()
+    {
+        var two = Print(new Grid(PerRow: 2, Ask("apple", "AA"), Ask("dog", "DD"))).Tables.Single();
+        var one = Print(new Grid(PerRow: 2, new Text("a"), new Text("b"))).Tables.Single();
+
+        Assert.AreEqual("上上,下下", Places(two));
+        Assert.AreEqual("上上", Places(one));
+
+        static string Places(Table table) => string.Join(',', table.Elements<TableRow>().Select(row =>
+            string.Concat(row.Elements<TableCell>().Select(cell =>
+                cell.TableCellProperties!.TableCellVerticalAlignment?.Val! == TableVerticalAlignmentValues.Bottom ? "下" : "上"))));
     }
 
     [TestMethod]

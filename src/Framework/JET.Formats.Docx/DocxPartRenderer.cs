@@ -105,12 +105,15 @@ internal sealed class DocxPartRenderer(StyleSheet<DocxStyle> styles) : PartRende
         for (var fromBottom = height; fromBottom > 0; fromBottom--)
         {
             var row = new TableRow();
+            // 記入欄は、片方だけが折り返しても下線がそろうように下へ寄せる。
+            // その上の段は、番号の高さがそろうように上へ寄せる
+            var place = fromBottom == 1 && height > 1 ? TableVerticalAlignmentValues.Bottom : TableVerticalAlignmentValues.Top;
 
             if (!maySplit)
                 row.Append(new TableRowProperties(new CantSplit()));
 
             for (var i = 0; i < perRow; i++)
-                row.Append(Cell(i < parts.Count && fromBottom <= parts[i].Count ? parts[i][^fromBottom] : Thin.Paragraph(), perRow));
+                row.Append(Cell(i < parts.Count && fromBottom <= parts[i].Count ? parts[i][^fromBottom] : Thin.Paragraph(), perRow, place));
 
             // 1 組が何行にもなるときは、行どうしも離れないようにする
             if (!maySplit && fromBottom > 1)
@@ -120,12 +123,12 @@ internal sealed class DocxPartRenderer(StyleSheet<DocxStyle> styles) : PartRende
         }
     }
 
-    private static TableCell Cell(OpenXmlElement content, int perRow)
+    private static TableCell Cell(OpenXmlElement content, int perRow, TableVerticalAlignmentValues place)
     {
         var cell = new TableCell(
             new TableCellProperties(
                 new TableCellWidth { Width = $"{FullWidth / perRow}", Type = TableWidthUnitValues.Pct },
-                new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Bottom }),
+                new TableCellVerticalAlignment { Val = place }),
             content);
 
         // マスは、段落で終わらなければならない
