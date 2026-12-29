@@ -2,6 +2,7 @@
   <Project Path="ConsoleAppJET/ConsoleAppJET.csproj" />
   <Project Path="JET.Tests/JET.Tests.csproj" Id="d7420b4c-eb1e-4689-b72b-2fa8242e1dd7" />
   <Project Path="src/Framework/JET.Papers/JET.Papers.csproj" />
+  <Project Path="src/Framework/JET.Sources/JET.Sources.csproj" />
   <Project Path="src/Framework/JET.Formats/JET.Formats.csproj" />
   <Project Path="src/Framework/JET.Formats.Pdf/JET.Formats.Pdf.csproj" />
   <Project Path="src/App/JET.Quizzes/JET.Quizzes.csproj" />
