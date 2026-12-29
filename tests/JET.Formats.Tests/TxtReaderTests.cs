@@ -1,6 +1,6 @@
 using System.Text;
 using JET.Formats.PlainText;
-using JET.Sources;
+using JET.Sources.Tests;
 
 namespace JET.Formats.Tests;
 
@@ -101,10 +101,6 @@ public sealed class TxtReaderTests
     {
         using var stream = new MemoryStream(file);
 
-        return Draw(new TxtReader().Read(stream).Lines, depth: 0);
+        return new TxtReader().Read(stream).Draw();
     }
-
-    // 文字は [ ] で囲み、行の中の行は半角 4 文字分ずつ下げる
-    private static string Draw(IEnumerable<Line> lines, int depth) => string.Concat(lines.Select(line =>
-        $"{new string(' ', depth * 4)}{string.Concat(line.Texts.Select(text => $"[{text}]"))}\n{Draw(line.Inside, depth + 1)}"));
 }

@@ -17,6 +17,11 @@
     <ProjectReference Include="..\..\src\App\JET.Quizzes.Styles\JET.Quizzes.Styles.csproj" />
   </ItemGroup>
 
+  <!-- 読んだ結果を、比べやすい文字にする道具 -->
+  <ItemGroup>
+    <Compile Include="..\JET.Sources.Tests\Reading.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
