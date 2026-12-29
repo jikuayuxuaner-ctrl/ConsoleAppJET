@@ -14,11 +14,6 @@
     <ProjectReference Include="..\..\src\Framework\JET.Sources\JET.Sources.csproj" />
   </ItemGroup>
 
-  <!-- オートマトンから選んだ文章。Automata/select_cases.py が書く -->
-  <ItemGroup>
-    <None Update="Automata\*.tsv" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>

@@ -1,4 +1,3 @@
-using System.Reflection;
 using JET.Sources.Notations;
 
 namespace JET.Sources.Tests;
@@ -74,6 +73,36 @@ public sealed class OutlineTests
     }
 
     [TestMethod]
+    public void 一段だけ戻った後に続けた行は_同じところに並ぶ()
+    {
+        Assert.AreEqual(
+            "[Lesson 1]\n    [run]\n        [走る]\n    [dog][犬]\n    [cat][猫]\n",
+            Notation.Read("Lesson 1\n  run\n    走る\n  dog,犬\n  cat,猫").Draw());
+    }
+
+    [TestMethod]
+    public void 字下げの幅がそろっていなくても_自分より浅いすぐ上の行の中に入る()
+    {
+        Assert.AreEqual(
+            "[Lesson 1]\n    [apple]\n    [run]\n        [走る]\n",
+            Notation.Read("Lesson 1\n      apple\n  run\n    走る").Draw());
+    }
+
+    [TestMethod]
+    public void 最初の行が字下げしてあっても_次の浅い行はその中に入らない()
+    {
+        Assert.AreEqual("[apple]\n[dog]\n    [犬]\n", Notation.Read("    apple\ndog\n    犬").Draw());
+    }
+
+    [TestMethod]
+    public void 何段でも深くでき_一度に一番外まで戻れる()
+    {
+        Assert.AreEqual(
+            "[a]\n    [b]\n        [c]\n            [d]\n                [e]\n[f]\n",
+            Notation.Read("a\n b\n  c\n   d\n    e\nf").Draw());
+    }
+
+    [TestMethod]
     public void 囲みと字下げを混ぜても_同じ単語の中に入る()
     {
         var mixed = new Outline(
@@ -102,19 +131,4 @@ public sealed class OutlineTests
 
         Assert.AreEqual("2 行目: 文章に使えない文字があります", error.Message);
     }
-
-    // 各行の深さだけを並べた文章で、入れ子の形を確かめる
-    [TestMethod]
-    [DynamicData(nameof(Cases), DynamicDataDisplayName = nameof(Name))]
-    public void オートマトンから選んだ字下げは_積み重ねのとおりの入れ子になる(string depths, string inside, string stack)
-    {
-        var text = string.Join('\n', depths.Select((depth, row) => new string(' ', depth - '0') + row));
-        var expected = string.Concat(inside.Select((outer, row) => $"{new string(' ', 4 * (outer - '0'))}[{row}]\n"));
-
-        Assert.AreEqual(expected, Notation.Read(text).Draw(), stack);
-    }
-
-    private static IEnumerable<object[]> Cases => SelectedCases.Read("outline.tsv");
-
-    public static string Name(MethodInfo test, object[] values) => $"深さ {values[0]} の行は、{values[1]} 行の中に入る（{values[2]}）";
 }

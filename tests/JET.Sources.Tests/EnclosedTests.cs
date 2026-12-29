@@ -1,4 +1,3 @@
-using System.Reflection;
 using JET.Sources.Notations;
 
 namespace JET.Sources.Tests;
@@ -41,6 +40,22 @@ public sealed class EnclosedTests
     }
 
     [TestMethod]
+    public void 囲みは_1行にいくつ並べてもよく_後ろに文字を続けてもよい()
+    {
+        Assert.AreEqual(
+            "[run][動詞]\n    [走る]\n    [経営する]\n",
+            Notation.Read("run,[走る],[経営する],動詞").Draw());
+    }
+
+    [TestMethod]
+    public void 囲みで終わった行の次も_新しい行として読む()
+    {
+        Assert.AreEqual(
+            "[run]\n    [走る]\n[dog]\n    [犬]\n",
+            Notation.Read("run,[走る]\ndog,[犬]").Draw());
+    }
+
+    [TestMethod]
     public void 二段の囲みは_二段に入れ子にした書き方で読める()
     {
         var inner = new Enclosed(Open: "[", Close: "]", new Each(",", new Text()));
@@ -71,21 +86,15 @@ public sealed class EnclosedTests
     [DataRow("dog,犬\nrun,走る]", "2 行目: 「]」は、ここには置けません", DisplayName = "開き忘れ")]
     [DataRow("dog,犬\nrun,[走る,[経営する]", "2 行目: 「]」がありません", DisplayName = "二重に開く")]
     [DataRow("dog,犬\nrun,[走る]経営する", "2 行目: 「経営する」の前に、印がありません", DisplayName = "閉じた後の文字")]
+    [DataRow("dog,犬\nrun[走る]", "2 行目: 「[」は、ここには置けません", DisplayName = "開く前の区切り忘れ")]
+    [DataRow("dog,犬\nrun,[走る][経営する]", "2 行目: 「[」は、ここには置けません", DisplayName = "囲みと囲みの間の区切り忘れ")]
+    [DataRow("dog,犬\nrun,[[走る]", "2 行目: 「]」がありません", DisplayName = "続けて二重に開く")]
+    [DataRow("dog,犬\nrun,[走る]]", "2 行目: 「]」は、ここには置けません", DisplayName = "二重に閉じる")]
+    [DataRow("run,[走る,\n経営する]", "1 行目: 「]」がありません", DisplayName = "囲みの途中で改行する")]
     public void 開くと閉じるが合わなければ_行番号と理由を知らせる(string text, string message)
     {
         var error = Assert.ThrowsExactly<FormatException>(() => Notation.Read(text));
 
         Assert.AreEqual(message, error.Message);
     }
-
-    [TestMethod]
-    [DynamicData(nameof(Cases), DynamicDataDisplayName = nameof(Name))]
-    public void オートマトンから選んだ文章は_図のとおりに正しいか誤りになる(string text, string expected, string path)
-    {
-        Assert.AreEqual(expected, Notation.Accepts(text.Replace("（空）", "").Replace("改行", "\n")) ? "正しい" : "誤り", path);
-    }
-
-    private static IEnumerable<object[]> Cases => SelectedCases.Read("enclosed.tsv");
-
-    public static string Name(MethodInfo test, object[] values) => $"「{values[0]}」は{values[1]}（{values[2]}）";
 }
