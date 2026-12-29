@@ -12,21 +12,23 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
     private const float LabelWidth = 20;
     private const float Gap = 22;
 
-    // 空でも 1 行分の高さを残す
+    // 文字を 1 かたまりにする。空でも 1 行分の高さを残すのは、記入欄の場所をなくさないため
     protected override Blocks DrawText(string text) =>
         [new(container => container.Text(text.Length > 0 ? text : "　"))];
 
+    // 印は最初のかたまりにだけ付ける。残りも同じ幅だけ下げ、中身の頭をそろえる
     protected override Blocks DrawLabeled(string label, Blocks body) =>
         [.. body.Select((block, index) => block with { Draw = Indent(index == 0 ? label : string.Empty, block.Draw) })];
 
+    // 中の部品のかたまりを、そのまま上から順につなぐ
     protected override Blocks DrawColumn(IReadOnlyList<Blocks> children) =>
         [.. children.SelectMany(blocks => blocks)];
 
-    // 横に並ぶ組ごとに、1 かたまりにする
+    // 横に並ぶ組ごとに 1 かたまりにする。組の単位で、紙の分かれ目を決められるようにするため
     protected override Blocks DrawGrid(int perRow, bool maySplit, IReadOnlyList<Blocks> children) =>
-        [.. children.Chunk(perRow).Select(row => new Block(container => PlaceRow(container, row, perRow)) { MaySplit = maySplit })];
+        [.. children.Chunk(perRow).Select(row => new Block(container => PlaceSideBySide(container, row, perRow)) { MaySplit = maySplit })];
 
-    // 上の余白は最初のかたまりに、下線と下の余白は最後のかたまりに付ける
+    // 部品全体に見た目を付ける。上の余白は最初のかたまりに、下線と下の余白は最後のかたまりに付ける
     protected override Blocks Decorate(Blocks drawn, PdfStyle style) =>
     [
         .. drawn.Select((block, index) =>
@@ -42,6 +44,7 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
         }),
     ];
 
+    // 左に印の幅を空けて描く
     private static Action<IContainer> Indent(string label, Action<IContainer> draw) =>
         container => container.Row(row =>
         {
@@ -49,31 +52,41 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
             draw(row.RelativeItem());
         });
 
-    // 高さの違う部品は、下をそろえて置く
-    private static void PlaceRow(IContainer container, IReadOnlyList<Blocks> parts, int perRow) =>
-        container.Table(table =>
+    // 部品を横に並べる。同じ段のかたまりを 1 行に置くので、片方だけが折り返しても下線の高さがそろう
+    private static void PlaceSideBySide(IContainer container, IReadOnlyList<Blocks> parts, int perRow) =>
+        container.Column(column =>
         {
-            table.ColumnsDefinition(columns =>
-            {
-                for (int i = 0; i < perRow; i++)
-                {
-                    if (i > 0)
-                        columns.ConstantColumn(Gap);
-                    columns.RelativeColumn();
-                }
-            });
-
-            int height = parts.Max(blocks => blocks.Count);
-
-            for (int i = 0; i < parts.Count; i++)
-            {
-                int top = height - parts[i].Count;
-
-                for (int j = 0; j < parts[i].Count; j++)
-                    parts[i][j].Draw(table.Cell().Row((uint)(top + j + 1)).Column((uint)(i * 2 + 1)));
-            }
+            foreach (var line in Lines(AlignBottoms(FillRow(parts, perRow))))
+                PlaceLine(column.Item(), line);
         });
 
+    // 最後の組で部品が足りなくても列の幅が変わらないよう、空の部品で埋める
+    private static IReadOnlyList<Blocks> FillRow(IReadOnlyList<Blocks> parts, int perRow) =>
+        [.. parts, .. Enumerable.Repeat<Blocks>([], perRow - parts.Count)];
+
+    // 段数の少ない部品は上を空のかたまりで埋め、下をそろえる
+    private static IReadOnlyList<Blocks> AlignBottoms(IReadOnlyList<Blocks> parts)
+    {
+        int height = parts.Max(blocks => blocks.Count);
+
+        return [.. parts.Select<Blocks, Blocks>(blocks => [.. Enumerable.Repeat(Block.Empty, height - blocks.Count), .. blocks])];
+    }
+
+    // 部品ごとの並びを、同じ段どうしの並びに組み替える。段数はそろっている前提
+    private static IEnumerable<Blocks> Lines(IReadOnlyList<Blocks> parts) =>
+        Enumerable.Range(0, parts[0].Count).Select<int, Blocks>(level => [.. parts.Select(blocks => blocks[level])]);
+
+    // 同じ段のかたまりを、同じ幅で左から順に置く
+    private static void PlaceLine(IContainer container, Blocks line) =>
+        container.Row(row =>
+        {
+            row.Spacing(Gap);
+
+            foreach (var block in line)
+                block.Draw(row.RelativeItem());
+        });
+
+    // 余白、下線、寄せ方を付けた入れ物を返す
     private static IContainer Frame(IContainer container, PdfStyle style, bool isFirst, bool isLast)
     {
         if (isFirst)
@@ -93,6 +106,7 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
         };
     }
 
+    // 文字の見た目を付ける。決めていない項目は、外側の見た目のままにする
     private static TextStyle Write(TextStyle text, PdfStyle style)
     {
         if (style.FontSize is { } size)

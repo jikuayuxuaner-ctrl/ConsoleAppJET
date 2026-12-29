@@ -35,6 +35,14 @@ public sealed class PdfWriterTests
     }
 
     [TestMethod]
+    public void 印は_中身が何段あっても最初に一度だけ付く()
+    {
+        var sheet = Print(new Page("表", new Labeled("1.", new Column(new Text("a"), new Text("b"), new Text("c"))))).Single();
+
+        Assert.AreEqual("1.abc", sheet.Text);
+    }
+
+    [TestMethod]
     public void 空にした部品は_下線だけが残り_文字はPDFのどこにも入らない()
     {
         var page = new Page("表", new Grid(PerRow: 2, Ask("dog", "SECRET"))) { Emptied = typeof(Lined) };
