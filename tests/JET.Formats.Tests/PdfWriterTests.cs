@@ -1,7 +1,7 @@
 using JET.Formats.Pdf;
 using JET.Papers;
-using JET.Papers.Rendering;
 using JET.Papers.Parts;
+using JET.Papers.Rendering;
 
 namespace JET.Formats.Tests;
 
@@ -10,6 +10,8 @@ namespace JET.Formats.Tests;
 public sealed class PdfWriterTests
 {
     private const string Long = "a very long English expression that certainly wraps onto the second line";
+    private const double PaperWidth = 595;
+    private const double Margin = 36;
 
     [TestMethod]
     [DataRow(Long, "x", "q", "x", DisplayName = "左の上だけが長い")]
@@ -32,6 +34,74 @@ public sealed class PdfWriterTests
 
         Assert.HasCount(2, sheet.Underlines);
         Assert.AreEqual(sheet.Underlines[0], sheet.Underlines[1], 0.1);
+    }
+
+    [TestMethod]
+    public void 並べた部品は_左から右へ進み_余りは次の行の左に置かれる()
+    {
+        var sheet = Print(new Page("表", new Grid(PerRow: 2, new Text("AA"), new Text("BB"), new Text("CC")))).Single();
+        var (first, second, third) = (sheet.Find("AA"), sheet.Find("BB"), sheet.Find("CC"));
+
+        Assert.IsLessThan(second.Left, first.Left);
+        Assert.AreEqual(first.Bottom, second.Bottom, 0.1);
+        Assert.AreEqual(first.Left, third.Left, 0.1);
+        Assert.IsLessThan(first.Bottom, third.Bottom);
+    }
+
+    [TestMethod]
+    public void 印を付けた中身は_何段あっても頭がそろう()
+    {
+        var sheet = Print(new Page("表", new Labeled("1.", new Column(new Text("HH"), new Text("HI"))))).Single();
+
+        Assert.IsLessThan(sheet.Find("HH").Left, sheet.Find("1.").Left);
+        Assert.AreEqual(sheet.Find("HH").Left, sheet.Find("HI").Left, 0.1);
+    }
+
+    [TestMethod]
+    public void 色と大きさは_決めた部品にだけ付き_決めない項目は外側に従う()
+    {
+        var sheet = Print(new Page("表", new Column(new Loud(new Column(new Text("LOUD"), new Lined("INNER"))), new Text("PLAIN")))).Single();
+
+        Assert.AreEqual(("#0000FF", 20), Looks("LOUD"));
+        Assert.AreEqual(("#0000FF", 20), Looks("INNER"));
+        Assert.AreEqual(("#000000", 10.5), Looks("PLAIN"));
+
+        (string, double) Looks(string text)
+        {
+            var found = sheet.Find(text);
+            return (found.Color, Math.Round(found.Size, 1));
+        }
+    }
+
+    [TestMethod]
+    public void 太字の指定をした部品は_太い字で刷られる()
+    {
+        // フォントの名前は読み取れないので、同じ文字でも太字のほうが幅が広いことで確かめる
+        var sheet = Print(new Page("表", new Column(new Text("HHHH1"), new Thick("HHHH2")))).Single();
+
+        Assert.IsGreaterThan(sheet.Find("HHHH1").Width * 1.02, sheet.Find("HHHH2").Width);
+    }
+
+    [TestMethod]
+    public void 寄せ方の指定どおりに_左_中央_右へ置かれる()
+    {
+        var sheet = Print(new Page("表", new Column(new Text("HH"), new Centered("HH2"), new Righted("HH3")))).Single();
+
+        Assert.AreEqual(Margin, sheet.Find("HH").Left, 2);
+        Assert.AreEqual(PaperWidth / 2, (sheet.Find("HH2").Left + sheet.Find("HH2").Right) / 2, 2);
+        Assert.AreEqual(PaperWidth - Margin, sheet.Find("HH3").Right, 2);
+    }
+
+    [TestMethod]
+    public void 上と下の余白の分だけ_前後の部品と離れる()
+    {
+        double Distance(Part middle)
+        {
+            var sheet = Print(new Page("表", new Column(new Text("TOP"), middle, new Text("END")))).Single();
+            return sheet.Find("TOP").Bottom - sheet.Find("END").Bottom;
+        }
+
+        Assert.AreEqual(Distance(new Text("x")) + 30 + 50, Distance(new Spaced("x")), 0.1);
     }
 
     [TestMethod]
@@ -145,6 +215,11 @@ public sealed class PdfWriterTests
         {
             Set<Lined>(new() { Underline = 0.75f });
             Set<Heading>(new() { KeepWithNext = true });
+            Set<Loud>(new() { Color = "#0000FF", FontSize = 20 });
+            Set<Thick>(new() { Bold = true });
+            Set<Centered>(new() { Align = Align.Center });
+            Set<Righted>(new() { Align = Align.Right });
+            Set<Spaced>(new() { Above = 30, Below = 50 });
         }
     }
 
@@ -154,6 +229,31 @@ public sealed class PdfWriterTests
     }
 
     private sealed record Heading(string Value) : Component
+    {
+        public override Part Build() => new Text(Value);
+    }
+
+    private sealed record Loud(Part Body) : Component
+    {
+        public override Part Build() => Body;
+    }
+
+    private sealed record Thick(string Value) : Component
+    {
+        public override Part Build() => new Text(Value);
+    }
+
+    private sealed record Centered(string Value) : Component
+    {
+        public override Part Build() => new Text(Value);
+    }
+
+    private sealed record Righted(string Value) : Component
+    {
+        public override Part Build() => new Text(Value);
+    }
+
+    private sealed record Spaced(string Value) : Component
     {
         public override Part Build() => new Text(Value);
     }

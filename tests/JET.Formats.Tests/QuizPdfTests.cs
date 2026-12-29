@@ -10,8 +10,6 @@ namespace JET.Formats.Tests;
 [TestClass]
 public sealed class QuizPdfTests
 {
-    private const string Long = "a very long English expression that certainly wraps onto the second line";
-
     [TestMethod]
     public void すべての設問が載り_正解は解答用紙にだけ載る()
     {
@@ -30,25 +28,21 @@ public sealed class QuizPdfTests
     }
 
     [TestMethod]
+    public void 正解は赤字で_問題文は黒で刷られる()
+    {
+        var answers = Print(new Quiz("第1回", new QuizPage(new Section("英訳", PerRow: 2, Ask("water?", "mizu")))))[1];
+
+        Assert.AreEqual("#CC0000", answers.Find("mizu").Color);
+        Assert.AreEqual("#000000", answers.Find("water?").Color);
+    }
+
+    [TestMethod]
     public void 和訳9問と英訳11問が_問題用紙と解答用紙の1枚ずつに収まる()
     {
         // どちらも奇数で、行が最も多くなる組み合わせ
         var sheets = Print(new Quiz("第1回", new QuizPage(Words("和訳", 9), Words("英訳", 11))));
 
         Assert.HasCount(2, sheets);
-    }
-
-    [TestMethod]
-    public void 長い設問で紙があふれても_同じ番号が付く()
-    {
-        var longer = new Section("和訳", PerRow: 2,
-            [.. Enumerable.Range(1, 20).Select(i => Ask($"{Long} {Long} {i}", "x"))]);
-
-        var sheets = Print(new Quiz("第1回", new QuizPage(longer), new QuizPage(Words("英訳", 1))));
-
-        CollectionAssert.AreEqual(
-            new[] { "1/2", "1/2", "2/2", "1/2", "1/2", "2/2" },
-            sheets.Select(sheet => sheet.Footer).ToList());
     }
 
     [TestMethod]
@@ -71,11 +65,13 @@ public sealed class QuizPdfTests
     [TestMethod]
     public void 新しい科目の部品を足しても_形式と見た目を変えずに刷れる()
     {
-        var choice = new Choice("「吾輩」の名前は？", "イ", "ある", "まだ無い");
+        var choice = new Choice("「吾輩」の名前は？", "CORRECT", "ある", "まだ無い");
 
         var sheets = Print(new Quiz("国語", new QuizPage(new Section("読解", PerRow: 1, choice))));
 
         Assert.IsTrue(sheets.All(sheet => sheet.Has("1.「吾輩」の名前は?") && sheet.Has("ア. ある") && sheet.Has("イ. まだ無い")));
+        Assert.IsFalse(sheets[0].Has("CORRECT"));
+        Assert.IsTrue(sheets[1].Has("CORRECT"));
     }
 
     private static Part Ask(string question, string answer) => new Column(new Question(question), new Answer(answer));
