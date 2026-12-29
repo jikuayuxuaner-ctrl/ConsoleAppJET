@@ -12,9 +12,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Framework\JET.Formats.Docx\JET.Formats.Docx.csproj" />
     <ProjectReference Include="..\..\src\Framework\JET.Formats.Pdf\JET.Formats.Pdf.csproj" />
     <ProjectReference Include="..\..\src\Framework\JET.Formats.PlainText\JET.Formats.PlainText.csproj" />
     <ProjectReference Include="..\..\src\App\JET.Quizzes.Styles\JET.Quizzes.Styles.csproj" />
+  </ItemGroup>
+
+  <!-- 読んだ結果を、比べやすい文字にする道具 -->
+  <ItemGroup>
+    <Compile Include="..\JET.Sources.Tests\Reading.cs" />
   </ItemGroup>
 
   <ItemGroup>
