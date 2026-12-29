@@ -1,3 +1,4 @@
+using System.Reflection;
 using JET.Sources.Notations;
 
 namespace JET.Sources.Tests;
@@ -24,33 +25,6 @@ public sealed class EnclosedTests
                 new Enclosed(Open: "[", Close: "]",
                     new Each(",", new Text())),
                 new Text())));
-
-    private static readonly Automaton Correct = new(
-        start: "行頭",
-        goals: ["行頭", "区切りの後", "文字", "閉じた"],
-        moves: new Dictionary<(string, char), string>
-        {
-            [("行頭", 'a')] = "文字",
-            [("行頭", ',')] = "区切りの後",
-            [("行頭", '[')] = "囲みの中",
-            [("行頭", '\n')] = "行頭",
-
-            [("区切りの後", 'a')] = "文字",
-            [("区切りの後", ',')] = "区切りの後",
-            [("区切りの後", '[')] = "囲みの中",
-            [("区切りの後", '\n')] = "行頭",
-
-            [("文字", 'a')] = "文字",
-            [("文字", ',')] = "区切りの後",
-            [("文字", '\n')] = "行頭",
-
-            [("囲みの中", 'a')] = "囲みの中",
-            [("囲みの中", ',')] = "囲みの中",
-            [("囲みの中", ']')] = "閉じた",
-
-            [("閉じた", ',')] = "区切りの後",
-            [("閉じた", '\n')] = "行頭",
-        });
 
     [TestMethod]
     public void 囲んだ意味は_その単語の行の中に入る()
@@ -105,9 +79,13 @@ public sealed class EnclosedTests
     }
 
     [TestMethod]
-    public void 短い文章を全部試しても_正しいかどうかがオートマトンと同じになる()
+    [DynamicData(nameof(Cases), DynamicDataDisplayName = nameof(Name))]
+    public void オートマトンから選んだ文章は_図のとおりに正しいか誤りになる(string text, string expected, string path)
     {
-        foreach (var text in Automaton.EveryText("a,[]\n", longest: 7))
-            Assert.AreEqual(Correct.Accepts(text), Notation.Accepts(text), $"文章: {text}");
+        Assert.AreEqual(expected, Notation.Accepts(text.Replace("（空）", "").Replace("改行", "\n")) ? "正しい" : "誤り", path);
     }
+
+    private static IEnumerable<object[]> Cases => SelectedCases.Read("enclosed.tsv");
+
+    public static string Name(MethodInfo test, object[] values) => $"「{values[0]}」は{values[1]}（{values[2]}）";
 }

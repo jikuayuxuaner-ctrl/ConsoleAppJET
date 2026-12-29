@@ -1,3 +1,4 @@
+using System.Reflection;
 using JET.Sources.Notations;
 
 namespace JET.Sources.Tests;
@@ -102,26 +103,18 @@ public sealed class OutlineTests
         Assert.AreEqual("2 行目: 文章に使えない文字があります", error.Message);
     }
 
-    // スタックを使わず、決まりをそのまま書いた答えと比べる
+    // 各行の深さだけを並べた文章で、入れ子の形を確かめる
     [TestMethod]
-    public void 字下げの付け方を全部試しても_自分より浅いすぐ上の行の中に入る()
+    [DynamicData(nameof(Cases), DynamicDataDisplayName = nameof(Name))]
+    public void オートマトンから選んだ字下げは_積み重ねのとおりの入れ子になる(string depths, string inside, string stack)
     {
-        foreach (var depths in Automaton.EveryText("0123", longest: 6))
-        {
-            var text = string.Join('\n', depths.Select((depth, row) => new string(' ', depth - '0') + row));
+        var text = string.Join('\n', depths.Select((depth, row) => new string(' ', depth - '0') + row));
+        var expected = string.Concat(inside.Select((outer, row) => $"{new string(' ', 4 * (outer - '0'))}[{row}]\n"));
 
-            Assert.AreEqual(DrawByRule(depths), Notation.Read(text).Draw(), $"各行の深さ: {depths}");
-        }
+        Assert.AreEqual(expected, Notation.Read(text).Draw(), stack);
     }
 
-    private static string DrawByRule(string depths) => string.Concat(
-        depths.Select((_, row) => $"{new string(' ', 4 * CountOutside(depths, row))}[{row}]\n"));
+    private static IEnumerable<object[]> Cases => SelectedCases.Read("outline.tsv");
 
-    // 何行の中に入っているか
-    private static int CountOutside(string depths, int row)
-    {
-        var parent = depths[..row].ToList().FindLastIndex(depth => depth < depths[row]);
-
-        return parent < 0 ? 0 : 1 + CountOutside(depths, parent);
-    }
+    public static string Name(MethodInfo test, object[] values) => $"深さ {values[0]} の行は、{values[1]} 行の中に入る（{values[2]}）";
 }
