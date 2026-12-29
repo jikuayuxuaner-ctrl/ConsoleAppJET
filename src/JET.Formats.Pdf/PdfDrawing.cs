@@ -17,8 +17,12 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
         [new(container => container.Text(text.Length > 0 ? text : "　"))];
 
     // 印は最初のかたまりにだけ付ける。残りも同じ幅だけ下げ、中身の頭をそろえる
-    protected override Blocks DrawLabeled(string label, Blocks body) =>
-        [.. body.Select((block, index) => block with { Draw = Indent(index == 0 ? label : string.Empty, block.Draw) })];
+    protected override Blocks DrawLabeled(string label, Blocks body)
+    {
+        var labels = Enumerable.Repeat(string.Empty, body.Count).Prepend(label);
+
+        return [.. body.Zip(labels, (block, text) => block with { Draw = Indent(text, block.Draw) })];
+    }
 
     // 中の部品のかたまりを、そのまま上から順につなぐ
     protected override Blocks DrawColumn(IReadOnlyList<Blocks> children) =>

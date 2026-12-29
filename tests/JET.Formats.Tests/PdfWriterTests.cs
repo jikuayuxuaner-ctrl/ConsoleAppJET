@@ -43,6 +43,14 @@ public sealed class PdfWriterTests
     }
 
     [TestMethod]
+    public void 中身のない部品に印を付けても_失敗せずに残りが描かれる()
+    {
+        var sheet = Print(new Page("表", new Column(new Labeled("1.", new Column()), new Text("next")))).Single();
+
+        Assert.AreEqual("next", sheet.Text);
+    }
+
+    [TestMethod]
     public void 空にした部品は_下線だけが残り_文字はPDFのどこにも入らない()
     {
         var page = new Page("表", new Grid(PerRow: 2, Ask("dog", "SECRET"))) { Emptied = typeof(Lined) };
