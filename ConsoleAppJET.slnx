@@ -4,6 +4,7 @@
   <Project Path="src/Framework/JET.Papers/JET.Papers.csproj" />
   <Project Path="src/Framework/JET.Sources/JET.Sources.csproj" />
   <Project Path="src/Framework/JET.Formats/JET.Formats.csproj" />
+  <Project Path="src/Framework/JET.Formats.Docx/JET.Formats.Docx.csproj" />
   <Project Path="src/Framework/JET.Formats.Pdf/JET.Formats.Pdf.csproj" />
   <Project Path="src/Framework/JET.Formats.PlainText/JET.Formats.PlainText.csproj" />
   <Project Path="src/App/JET.Quizzes/JET.Quizzes.csproj" />
