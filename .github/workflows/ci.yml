@@ -33,8 +33,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v4
+      # 保存するのは main だけ。PR は main のキャッシュを読むだけにする
+      - name: Restore NuGet cache
+        id: nuget-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
@@ -42,6 +44,13 @@ jobs:
 
       - name: Restore
         run: dotnet restore ConsoleAppJET.slnx
+
+      - name: Save NuGet cache
+        if: ${{ github.ref == 'refs/heads/main' && steps.nuget-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ steps.nuget-cache.outputs.cache-primary-key }}
 
       - name: Build
         run: dotnet build ConsoleAppJET.slnx --configuration Release --no-restore
