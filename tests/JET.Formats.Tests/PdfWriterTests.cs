@@ -135,13 +135,17 @@ public sealed class PdfWriterTests
     private static Column Lines(int count, string text = "-") =>
         new([.. Enumerable.Range(1, count).Select(i => new Text($"{text}{i}"))]);
 
-    private static IReadOnlyList<Sheet> Print(Page page)
-    {
-        var styles = new StyleSheet<PdfStyle>(new() { FontSize = 10.5f })
-            .Set<Lined>(new() { Underline = 0.75f })
-            .Set<Heading>(new() { KeepWithNext = true });
+    private static IReadOnlyList<Sheet> Print(Page page) =>
+        Sheet.Print(new PdfWriter(new Styles()), new Paper(page));
 
-        return Sheet.Print(new PdfWriter(styles), new Paper(page));
+    private sealed class Styles : StyleSheet<PdfStyle>
+    {
+        public Styles()
+            : base(standard: new() { FontSize = 10.5f })
+        {
+            Set<Lined>(new() { Underline = 0.75f });
+            Set<Heading>(new() { KeepWithNext = true });
+        }
     }
 
     private sealed record Lined(string Value) : Component

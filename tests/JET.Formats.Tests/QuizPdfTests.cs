@@ -84,7 +84,7 @@ public sealed class QuizPdfTests
         new(heading, PerRow: 2, [.. Enumerable.Range(1, count).Select(i => Ask($"word{i}", $"単語{i}"))]);
 
     private static IReadOnlyList<Sheet> Print(Quiz quiz) =>
-        Sheet.Print(new PdfWriter(QuizPdfStyles.Create()), quiz.ToPaper());
+        Sheet.Print(new PdfWriter(new QuizPdfStyles()), quiz.ToPaper());
 
     private sealed record Choice(string Ask, string Correct, params IReadOnlyList<string> Options) : Component
     {

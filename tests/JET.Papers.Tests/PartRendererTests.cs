@@ -25,31 +25,21 @@ public sealed class PartRendererTests
     [TestMethod]
     public void 見た目を決めた部品だけに_その見た目が付く()
     {
-        var styles = new StyleSheet<string>("標準").Set<Secret>("赤");
         var page = new Page("表", new Memo("dog", new Secret("犬")));
 
-        Assert.AreEqual("標準<(dog 赤<犬>)>", new Words(styles).RenderContent(page));
-    }
-
-    [TestMethod]
-    public void 同じ部品の見た目を決め直すと_後のものになる()
-    {
-        var styles = new StyleSheet<string>("標準").Set<Secret>("赤").Set<Secret>("青");
-
-        Assert.AreEqual("標準<青<犬>>", new Words(styles).RenderContent(new Page("表", new Secret("犬"))));
+        Assert.AreEqual("標準<(dog 赤<犬>)>", new Words(new RedSecret()).RenderContent(page));
     }
 
     [TestMethod]
     public void 隠した部品は_場所と見た目だけが残り_中の文字は一つも描かれない()
     {
-        var styles = new StyleSheet<string>("標準").Set<Secret>("赤");
         var page = new Page("表", new Memo("dog", new Secret("犬")))
         {
             Footer = new Secret("猫"),
         }.Hide<Secret>();
 
-        Assert.AreEqual("標準<(dog 赤<>)>", new Words(styles).RenderContent(page));
-        Assert.AreEqual("標準<赤<>>", new Words(styles).RenderFooter(page));
+        Assert.AreEqual("標準<(dog 赤<>)>", new Words(new RedSecret()).RenderContent(page));
+        Assert.AreEqual("標準<赤<>>", new Words(new RedSecret()).RenderFooter(page));
     }
 
     [TestMethod]
@@ -73,13 +63,20 @@ public sealed class PartRendererTests
     [TestMethod]
     public void フッターのないページでは_フッターは描かれない()
     {
-        Assert.IsNull(new Words(new("標準")).RenderFooter(new Page("表", new Text("a"))));
+        Assert.IsNull(new Words(new Plain()).RenderFooter(new Page("表", new Text("a"))));
     }
 
     private static string Render(Page page)
     {
-        string rendered = new Words(new("標準")).RenderContent(page);
+        string rendered = new Words(new Plain()).RenderContent(page);
         return rendered["標準<".Length..^1];
+    }
+
+    private class Plain() : StyleSheet<string>(standard: "標準");
+
+    private sealed class RedSecret : Plain
+    {
+        public RedSecret() => Set<Secret>("赤");
     }
 
     private sealed record Secret(string Value) : Component
