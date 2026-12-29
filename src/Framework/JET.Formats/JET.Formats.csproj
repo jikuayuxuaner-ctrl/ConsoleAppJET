@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\JET.Papers\JET.Papers.csproj" />
+    <ProjectReference Include="..\JET.Sources\JET.Sources.csproj" />
   </ItemGroup>
 
 </Project>
