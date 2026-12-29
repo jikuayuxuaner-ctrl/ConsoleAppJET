@@ -3,21 +3,21 @@ using JET.Papers.Parts;
 namespace JET.Papers.Rendering;
 
 // 部品をたどり、型に合う見た目を引いて、形式の描き手に渡す。
-// T は「描いた結果」で、形式が選ぶ
-public abstract class PartRenderer<T, TStyle>(StyleSheet<TStyle> styles)
-    where T : class
+// TRendered（描いた結果）と TStyle（見た目）の型は、形式が選ぶ
+public abstract class PartRenderer<TRendered, TStyle>(StyleSheet<TStyle> styles)
+    where TRendered : class
     where TStyle : class
 {
     // Page ごと受け取るのは、空にする部品の渡し忘れで、正解が出てしまうのを防ぐため
-    public T RenderContent(Page page) => Render(page.Content, page);
+    public TRendered RenderContent(Page page) => Render(page.Content, page);
 
-    public T? RenderFooter(Page page) => page.Footer is null ? null : Render(page.Footer, page);
+    public TRendered? RenderFooter(Page page) => page.Footer is null ? null : Render(page.Footer, page);
 
-    private T Render(Part part, Page page) => Decorate(Walk(part, page.Emptied, isEmpty: false), styles.Standard);
+    private TRendered Render(Part part, Page page) => Decorate(Walk(part, page.Emptied, isEmpty: false), styles.Standard);
 
-    private T Walk(Part part, Type? emptied, bool isEmpty)
+    private TRendered Walk(Part part, Type? emptied, bool isEmpty)
     {
-        T Next(Part child) => Walk(child, emptied, isEmpty);
+        TRendered Next(Part child) => Walk(child, emptied, isEmpty);
 
         switch (part)
         {
@@ -43,14 +43,14 @@ public abstract class PartRenderer<T, TStyle>(StyleSheet<TStyle> styles)
         }
     }
 
-    protected abstract T RenderText(string text);
+    protected abstract TRendered RenderText(string text);
 
-    protected abstract T RenderLabeled(string label, T body);
+    protected abstract TRendered RenderLabeled(string label, TRendered body);
 
-    protected abstract T RenderColumn(IReadOnlyList<T> children);
+    protected abstract TRendered RenderColumn(IReadOnlyList<TRendered> children);
 
-    protected abstract T RenderGrid(int perRow, bool maySplit, IReadOnlyList<T> children);
+    protected abstract TRendered RenderGrid(int perRow, bool maySplit, IReadOnlyList<TRendered> children);
 
     // 描いた結果に見た目を付ける。内側の部品で決めた項目を、外側で上書きしない
-    protected abstract T Decorate(T rendered, TStyle style);
+    protected abstract TRendered Decorate(TRendered rendered, TStyle style);
 }
