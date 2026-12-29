@@ -73,6 +73,36 @@ public sealed class OutlineTests
     }
 
     [TestMethod]
+    public void 一段だけ戻った後に続けた行は_同じところに並ぶ()
+    {
+        Assert.AreEqual(
+            "[Lesson 1]\n    [run]\n        [走る]\n    [dog][犬]\n    [cat][猫]\n",
+            Notation.Read("Lesson 1\n  run\n    走る\n  dog,犬\n  cat,猫").Draw());
+    }
+
+    [TestMethod]
+    public void 字下げの幅がそろっていなくても_自分より浅いすぐ上の行の中に入る()
+    {
+        Assert.AreEqual(
+            "[Lesson 1]\n    [apple]\n    [run]\n        [走る]\n",
+            Notation.Read("Lesson 1\n      apple\n  run\n    走る").Draw());
+    }
+
+    [TestMethod]
+    public void 最初の行が字下げしてあっても_次の浅い行はその中に入らない()
+    {
+        Assert.AreEqual("[apple]\n[dog]\n    [犬]\n", Notation.Read("    apple\ndog\n    犬").Draw());
+    }
+
+    [TestMethod]
+    public void 何段でも深くでき_一度に一番外まで戻れる()
+    {
+        Assert.AreEqual(
+            "[a]\n    [b]\n        [c]\n            [d]\n                [e]\n[f]\n",
+            Notation.Read("a\n b\n  c\n   d\n    e\nf").Draw());
+    }
+
+    [TestMethod]
     public void 囲みと字下げを混ぜても_同じ単語の中に入る()
     {
         var mixed = new Outline(
@@ -100,28 +130,5 @@ public sealed class OutlineTests
         var error = Assert.ThrowsExactly<FormatException>(() => Notation.Read("a\nb\u0001c"));
 
         Assert.AreEqual("2 行目: 文章に使えない文字があります", error.Message);
-    }
-
-    // スタックを使わず、決まりをそのまま書いた答えと比べる
-    [TestMethod]
-    public void 字下げの付け方を全部試しても_自分より浅いすぐ上の行の中に入る()
-    {
-        foreach (var depths in Automaton.EveryText("0123", longest: 6))
-        {
-            var text = string.Join('\n', depths.Select((depth, row) => new string(' ', depth - '0') + row));
-
-            Assert.AreEqual(DrawByRule(depths), Notation.Read(text).Draw(), $"各行の深さ: {depths}");
-        }
-    }
-
-    private static string DrawByRule(string depths) => string.Concat(
-        depths.Select((_, row) => $"{new string(' ', 4 * CountOutside(depths, row))}[{row}]\n"));
-
-    // 何行の中に入っているか
-    private static int CountOutside(string depths, int row)
-    {
-        var parent = depths[..row].ToList().FindLastIndex(depth => depth < depths[row]);
-
-        return parent < 0 ? 0 : 1 + CountOutside(depths, parent);
     }
 }

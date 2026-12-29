@@ -75,7 +75,7 @@ public sealed class SplitByTests
     [TestMethod]
     public void 短い文章を全部試しても_行とカンマで単純に分けた結果と同じになる()
     {
-        foreach (var text in Automaton.EveryText("a ,\n", longest: 7))
+        foreach (var text in EveryText("a ,\n", longest: 7))
         {
             var expected = string.Concat(text.Split('\n')
                 .Select(row => row.Split(',').Select(cell => cell.Trim()))
@@ -83,6 +83,19 @@ public sealed class SplitByTests
                 .Select(cells => string.Concat(cells.Select(cell => $"[{cell}]")) + "\n"));
 
             Assert.AreEqual(expected, Notation.Read(text).Draw(), $"文章: {text}");
+        }
+    }
+
+    // その文字だけで作れる文章を、短いほうから全部
+    private static IEnumerable<string> EveryText(string letters, int longest)
+    {
+        IReadOnlyList<string> texts = [""];
+        for (var length = 0; length <= longest; length++)
+        {
+            foreach (var text in texts)
+                yield return text;
+
+            texts = [.. texts.SelectMany(text => letters.Select(letter => text + letter))];
         }
     }
 }

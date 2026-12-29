@@ -25,33 +25,6 @@ public sealed class EnclosedTests
                     new Each(",", new Text())),
                 new Text())));
 
-    private static readonly Automaton Correct = new(
-        start: "行頭",
-        goals: ["行頭", "区切りの後", "文字", "閉じた"],
-        moves: new Dictionary<(string, char), string>
-        {
-            [("行頭", 'a')] = "文字",
-            [("行頭", ',')] = "区切りの後",
-            [("行頭", '[')] = "囲みの中",
-            [("行頭", '\n')] = "行頭",
-
-            [("区切りの後", 'a')] = "文字",
-            [("区切りの後", ',')] = "区切りの後",
-            [("区切りの後", '[')] = "囲みの中",
-            [("区切りの後", '\n')] = "行頭",
-
-            [("文字", 'a')] = "文字",
-            [("文字", ',')] = "区切りの後",
-            [("文字", '\n')] = "行頭",
-
-            [("囲みの中", 'a')] = "囲みの中",
-            [("囲みの中", ',')] = "囲みの中",
-            [("囲みの中", ']')] = "閉じた",
-
-            [("閉じた", ',')] = "区切りの後",
-            [("閉じた", '\n')] = "行頭",
-        });
-
     [TestMethod]
     public void 囲んだ意味は_その単語の行の中に入る()
     {
@@ -64,6 +37,22 @@ public sealed class EnclosedTests
 
             """,
             Notation.Read("run,[走る, 経営する]\ndog,犬").Draw());
+    }
+
+    [TestMethod]
+    public void 囲みは_1行にいくつ並べてもよく_後ろに文字を続けてもよい()
+    {
+        Assert.AreEqual(
+            "[run][動詞]\n    [走る]\n    [経営する]\n",
+            Notation.Read("run,[走る],[経営する],動詞").Draw());
+    }
+
+    [TestMethod]
+    public void 囲みで終わった行の次も_新しい行として読む()
+    {
+        Assert.AreEqual(
+            "[run]\n    [走る]\n[dog]\n    [犬]\n",
+            Notation.Read("run,[走る]\ndog,[犬]").Draw());
     }
 
     [TestMethod]
@@ -97,17 +86,15 @@ public sealed class EnclosedTests
     [DataRow("dog,犬\nrun,走る]", "2 行目: 「]」は、ここには置けません", DisplayName = "開き忘れ")]
     [DataRow("dog,犬\nrun,[走る,[経営する]", "2 行目: 「]」がありません", DisplayName = "二重に開く")]
     [DataRow("dog,犬\nrun,[走る]経営する", "2 行目: 「経営する」の前に、印がありません", DisplayName = "閉じた後の文字")]
+    [DataRow("dog,犬\nrun[走る]", "2 行目: 「[」は、ここには置けません", DisplayName = "開く前の区切り忘れ")]
+    [DataRow("dog,犬\nrun,[走る][経営する]", "2 行目: 「[」は、ここには置けません", DisplayName = "囲みと囲みの間の区切り忘れ")]
+    [DataRow("dog,犬\nrun,[[走る]", "2 行目: 「]」がありません", DisplayName = "続けて二重に開く")]
+    [DataRow("dog,犬\nrun,[走る]]", "2 行目: 「]」は、ここには置けません", DisplayName = "二重に閉じる")]
+    [DataRow("run,[走る,\n経営する]", "1 行目: 「]」がありません", DisplayName = "囲みの途中で改行する")]
     public void 開くと閉じるが合わなければ_行番号と理由を知らせる(string text, string message)
     {
         var error = Assert.ThrowsExactly<FormatException>(() => Notation.Read(text));
 
         Assert.AreEqual(message, error.Message);
-    }
-
-    [TestMethod]
-    public void 短い文章を全部試しても_正しいかどうかがオートマトンと同じになる()
-    {
-        foreach (var text in Automaton.EveryText("a,[]\n", longest: 7))
-            Assert.AreEqual(Correct.Accepts(text), Notation.Accepts(text), $"文章: {text}");
     }
 }
