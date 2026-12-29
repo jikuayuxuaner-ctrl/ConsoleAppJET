@@ -30,12 +30,12 @@ public sealed class QuizTests
     }
 
     [TestMethod]
-    public void 正解を空にするのは_問題用紙だけ()
+    public void 正解を隠すのは_問題用紙だけ()
     {
         var paper = new Quiz("第1回", PageOf(1)).ToPaper();
 
-        Assert.AreEqual(typeof(Answer), paper.Pages[0].Emptied);
-        Assert.IsNull(paper.Pages[1].Emptied);
+        Assert.IsTrue(paper.Pages[0].Hides(new Answer("りんご")));
+        Assert.IsFalse(paper.Pages[1].Hides(new Answer("りんご")));
     }
 
     [TestMethod]

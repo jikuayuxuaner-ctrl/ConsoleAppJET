@@ -8,29 +8,29 @@ public abstract class PartRenderer<TRendered, TStyle>(StyleSheet<TStyle> styles)
     where TRendered : class
     where TStyle : class
 {
-    // Page ごと受け取るのは、空にする部品の渡し忘れで、正解が出てしまうのを防ぐため
+    // Page ごと受け取るのは、隠す部品の渡し忘れで、正解が出てしまうのを防ぐため
     public TRendered RenderContent(Page page) => Render(page.Content, page);
 
     public TRendered? RenderFooter(Page page) => page.Footer is null ? null : Render(page.Footer, page);
 
-    private TRendered Render(Part part, Page page) => Decorate(Walk(part, page.Emptied, isEmpty: false), styles.Standard);
+    private TRendered Render(Part part, Page page) => Decorate(Walk(part, page, isHidden: false), styles.Standard);
 
-    private TRendered Walk(Part part, Type? emptied, bool isEmpty)
+    private TRendered Walk(Part part, Page page, bool isHidden)
     {
-        TRendered Next(Part child) => Walk(child, emptied, isEmpty);
+        TRendered Next(Part child) => Walk(child, page, isHidden);
 
         switch (part)
         {
             case Component component:
-                isEmpty |= component.GetType() == emptied;
+                isHidden |= page.Hides(component);
                 var rendered = Next(component.Build());
                 return styles.Find(component) is { } style ? Decorate(rendered, style) : rendered;
 
             case Text text:
-                return RenderText(isEmpty ? string.Empty : text.Value);
+                return RenderText(isHidden ? string.Empty : text.Value);
 
             case Labeled labeled:
-                return RenderLabeled(isEmpty ? string.Empty : labeled.Label, Next(labeled.Body));
+                return RenderLabeled(isHidden ? string.Empty : labeled.Label, Next(labeled.Body));
 
             case Column column:
                 return RenderColumn([.. column.Children.Select(Next)]);

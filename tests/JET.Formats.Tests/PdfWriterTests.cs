@@ -51,9 +51,9 @@ public sealed class PdfWriterTests
     }
 
     [TestMethod]
-    public void 空にした部品は_下線だけが残り_文字はPDFのどこにも入らない()
+    public void 隠した部品は_下線だけが残り_文字はPDFのどこにも入らない()
     {
-        var page = new Page("表", new Grid(PerRow: 2, Ask("dog", "SECRET"))) { Emptied = typeof(Lined) };
+        var page = new Page("表", new Grid(PerRow: 2, Ask("dog", "SECRET"))).Hide<Lined>();
 
         var sheet = Print(page).Single();
 

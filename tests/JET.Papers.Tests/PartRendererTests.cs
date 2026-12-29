@@ -40,28 +40,34 @@ public sealed class PartRendererTests
     }
 
     [TestMethod]
-    public void 空にすると決めた部品は_場所と見た目だけが残り_中の文字は一つも描かれない()
+    public void 隠した部品は_場所と見た目だけが残り_中の文字は一つも描かれない()
     {
         var styles = new StyleSheet<string>("標準").Set<Secret>("赤");
         var page = new Page("表", new Memo("dog", new Secret("犬")))
         {
-            Emptied = typeof(Secret),
             Footer = new Secret("猫"),
-        };
+        }.Hide<Secret>();
 
         Assert.AreEqual("標準<(dog 赤<>)>", new Words(styles).RenderContent(page));
         Assert.AreEqual("標準<赤<>>", new Words(styles).RenderFooter(page));
     }
 
     [TestMethod]
-    public void 空にする部品が入れ子でも_中の番号や文字は残らない()
+    public void 隠した部品が入れ子でも_中の番号や文字は残らない()
     {
         var page = new Page("表", new Box(new Labeled("ア.", new Column(new Text("x"), new Memo("y", new Text("z"))))))
-        {
-            Emptied = typeof(Box),
-        };
+            .Hide<Box>();
 
         Assert.AreEqual(":( ( ))", Render(page));
+    }
+
+    [TestMethod]
+    public void 二種類を続けて隠すと_どちらも隠れ_元のページは変わらない()
+    {
+        var page = new Page("表", new Column(new Secret("犬"), new Box(new Text("猫")), new Text("鳥")));
+
+        Assert.AreEqual("(  鳥)", Render(page.Hide<Secret>().Hide<Box>()));
+        Assert.AreEqual("(犬 猫 鳥)", Render(page));
     }
 
     [TestMethod]

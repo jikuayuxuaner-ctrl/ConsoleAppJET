@@ -12,11 +12,11 @@ public sealed record Quiz(string Title, params IReadOnlyList<QuizPage> Pages)
     // 問題用紙をすべて出してから、解答用紙を出す
     public Paper ToPaper() => new(
     [
-        .. Sheets("問題用紙", Title, emptied: typeof(Answer)),
-        .. Sheets("解答用紙", $"{Title}（解答）", emptied: null),
+        .. Sheets("問題用紙", Title).Select(page => page.Hide<Answer>()),
+        .. Sheets("解答用紙", $"{Title}（解答）"),
     ]);
 
-    private IEnumerable<Page> Sheets(string kind, string title, Type? emptied) =>
+    private IEnumerable<Page> Sheets(string kind, string title) =>
         Pages.Select((page, index) =>
         {
             string? number = Pages.Count > 1 ? $"{index + 1} / {Pages.Count}" : null;
@@ -26,7 +26,6 @@ public sealed record Quiz(string Title, params IReadOnlyList<QuizPage> Pages)
                 new Column([new QuizTitle(title), new NameAndScore(Points), .. page.Sections]))
             {
                 Footer = number is null ? null : new PageNumber(number),
-                Emptied = emptied,
             };
         });
 }
