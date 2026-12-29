@@ -1,5 +1,5 @@
 using JET.Papers;
-using JET.Papers.Drawing;
+using JET.Papers.Rendering;
 using QuestPDF.Fluent;
 
 namespace JET.Formats.Pdf;

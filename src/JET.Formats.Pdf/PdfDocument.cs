@@ -1,5 +1,5 @@
 using JET.Papers;
-using JET.Papers.Drawing;
+using JET.Papers.Rendering;
 using QuestPDF.Drawing;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -16,7 +16,7 @@ internal sealed class PdfDocument(StyleSheet<PdfStyle> styles)
     // 見出しの下に、続きが少なくとも数行は入る高さ
     private const float RoomForStart = 100;
 
-    private readonly PdfDrawing drawing = new(styles);
+    private readonly PdfPartRenderer renderer = new(styles);
 
     static PdfDocument()
     {
@@ -39,9 +39,9 @@ internal sealed class PdfDocument(StyleSheet<PdfStyle> styles)
         descriptor.Margin(Margin);
         descriptor.DefaultTextStyle(style => style.FontFamily(FontFamily));
 
-        descriptor.Content().Column(column => Stack(column, drawing.DrawContent(page)));
+        descriptor.Content().Column(column => Stack(column, renderer.RenderContent(page)));
 
-        if (drawing.DrawFooter(page) is { } footer)
+        if (renderer.RenderFooter(page) is { } footer)
             descriptor.Footer().Column(column => Stack(column, footer));
     }
 

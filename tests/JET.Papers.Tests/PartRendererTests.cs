@@ -1,17 +1,17 @@
-using JET.Papers.Drawing;
+using JET.Papers.Rendering;
 using JET.Papers.Parts;
 
 namespace JET.Papers.Tests;
 
 [TestClass]
-public sealed class PartDrawingTests
+public sealed class PartRendererTests
 {
     [TestMethod]
     public void 組み立て部品の中に組み立て部品があっても_基本の部品まで描かれる()
     {
         var part = new Labeled("1.", new Memo("dog", new Secret("犬")));
 
-        Assert.AreEqual("1.:(dog 犬)", Draw(new Page("表", part)));
+        Assert.AreEqual("1.:(dog 犬)", Render(new Page("表", part)));
     }
 
     [TestMethod]
@@ -19,7 +19,7 @@ public sealed class PartDrawingTests
     {
         var part = new Grid(PerRow: 2, new Text("a"), new Text("b"), new Text("c"));
 
-        Assert.AreEqual("[a b / c]", Draw(new Page("表", part)));
+        Assert.AreEqual("[a b / c]", Render(new Page("表", part)));
     }
 
     [TestMethod]
@@ -28,7 +28,7 @@ public sealed class PartDrawingTests
         var styles = new StyleSheet<string>("標準").Set<Secret>("赤");
         var page = new Page("表", new Memo("dog", new Secret("犬")));
 
-        Assert.AreEqual("標準<(dog 赤<犬>)>", new Words(styles).DrawContent(page));
+        Assert.AreEqual("標準<(dog 赤<犬>)>", new Words(styles).RenderContent(page));
     }
 
     [TestMethod]
@@ -36,7 +36,7 @@ public sealed class PartDrawingTests
     {
         var styles = new StyleSheet<string>("標準").Set<Secret>("赤").Set<Secret>("青");
 
-        Assert.AreEqual("標準<青<犬>>", new Words(styles).DrawContent(new Page("表", new Secret("犬"))));
+        Assert.AreEqual("標準<青<犬>>", new Words(styles).RenderContent(new Page("表", new Secret("犬"))));
     }
 
     [TestMethod]
@@ -49,8 +49,8 @@ public sealed class PartDrawingTests
             Footer = new Secret("猫"),
         };
 
-        Assert.AreEqual("標準<(dog 赤<>)>", new Words(styles).DrawContent(page));
-        Assert.AreEqual("標準<赤<>>", new Words(styles).DrawFooter(page));
+        Assert.AreEqual("標準<(dog 赤<>)>", new Words(styles).RenderContent(page));
+        Assert.AreEqual("標準<赤<>>", new Words(styles).RenderFooter(page));
     }
 
     [TestMethod]
@@ -61,19 +61,19 @@ public sealed class PartDrawingTests
             Emptied = typeof(Box),
         };
 
-        Assert.AreEqual(":( ( ))", Draw(page));
+        Assert.AreEqual(":( ( ))", Render(page));
     }
 
     [TestMethod]
     public void フッターのないページでは_フッターは描かれない()
     {
-        Assert.IsNull(new Words(new("標準")).DrawFooter(new Page("表", new Text("a"))));
+        Assert.IsNull(new Words(new("標準")).RenderFooter(new Page("表", new Text("a"))));
     }
 
-    private static string Draw(Page page)
+    private static string Render(Page page)
     {
-        string drawn = new Words(new("標準")).DrawContent(page);
-        return drawn["標準<".Length..^1];
+        string rendered = new Words(new("標準")).RenderContent(page);
+        return rendered["標準<".Length..^1];
     }
 
     private sealed record Secret(string Value) : Component
@@ -92,13 +92,13 @@ public sealed class PartDrawingTests
     }
 
     // 描いた結果が文字列になる、テスト用の形式
-    private sealed class Words(StyleSheet<string> styles) : PartDrawing<string, string>(styles)
+    private sealed class Words(StyleSheet<string> styles) : PartRenderer<string, string>(styles)
     {
-        protected override string DrawText(string text) => text;
-        protected override string DrawColumn(IReadOnlyList<string> children) => $"({string.Join(" ", children)})";
-        protected override string DrawGrid(int perRow, bool maySplit, IReadOnlyList<string> children) =>
+        protected override string RenderText(string text) => text;
+        protected override string RenderColumn(IReadOnlyList<string> children) => $"({string.Join(" ", children)})";
+        protected override string RenderGrid(int perRow, bool maySplit, IReadOnlyList<string> children) =>
             $"[{string.Join(" / ", children.Chunk(perRow).Select(row => string.Join(" ", row)))}]";
-        protected override string DrawLabeled(string label, string body) => $"{label}:{body}";
-        protected override string Decorate(string drawn, string style) => $"{style}<{drawn}>";
+        protected override string RenderLabeled(string label, string body) => $"{label}:{body}";
+        protected override string Decorate(string rendered, string style) => $"{style}<{rendered}>";
     }
 }

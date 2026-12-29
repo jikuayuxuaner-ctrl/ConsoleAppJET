@@ -1,6 +1,6 @@
 using JET.Papers.Parts;
 
-namespace JET.Papers.Drawing;
+namespace JET.Papers.Rendering;
 
 // 部品の型ごとに見た目を決める。CSS にあたる。
 // TStyle は形式が決めるので、PDF と Word で違う項目を持てる

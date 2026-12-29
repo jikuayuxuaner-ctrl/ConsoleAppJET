@@ -1,4 +1,4 @@
-using JET.Papers.Drawing;
+using JET.Papers.Rendering;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using Blocks = System.Collections.Generic.IReadOnlyList<JET.Formats.Pdf.Block>;
@@ -7,17 +7,17 @@ namespace JET.Formats.Pdf;
 
 // 部品を「上から順のかたまり」として描く。
 // 1 つにまとめないのは、横に並ぶ部品と下線の高さをそろえて置けるようにするため
-internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Blocks, PdfStyle>(styles)
+internal sealed class PdfPartRenderer(StyleSheet<PdfStyle> styles) : PartRenderer<Blocks, PdfStyle>(styles)
 {
     private const float LabelWidth = 20;
     private const float Gap = 22;
 
     // 文字を 1 かたまりにする。空でも 1 行分の高さを残すのは、記入欄の場所をなくさないため
-    protected override Blocks DrawText(string text) =>
+    protected override Blocks RenderText(string text) =>
         [new(container => container.Text(text.Length > 0 ? text : "　"))];
 
     // 印は最初のかたまりにだけ付ける。残りも同じ幅だけ下げ、中身の頭をそろえる
-    protected override Blocks DrawLabeled(string label, Blocks body) =>
+    protected override Blocks RenderLabeled(string label, Blocks body) =>
     [
         .. body.Select((block, index) =>
         {
@@ -28,20 +28,20 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
     ];
 
     // 中の部品のかたまりを、そのまま上から順につなぐ
-    protected override Blocks DrawColumn(IReadOnlyList<Blocks> children) =>
+    protected override Blocks RenderColumn(IReadOnlyList<Blocks> children) =>
         [.. children.SelectMany(blocks => blocks)];
 
     // 横に並ぶ組ごとに 1 かたまりにする。組の単位で、紙の分かれ目を決められるようにするため
-    protected override Blocks DrawGrid(int perRow, bool maySplit, IReadOnlyList<Blocks> children) =>
+    protected override Blocks RenderGrid(int perRow, bool maySplit, IReadOnlyList<Blocks> children) =>
         [.. children.Chunk(perRow).Select(row => new Block(container => PlaceSideBySide(container, row, perRow)) { MaySplit = maySplit })];
 
     // 部品全体に見た目を付ける。上の余白は最初のかたまりに、下線と下の余白は最後のかたまりに付ける
-    protected override Blocks Decorate(Blocks drawn, PdfStyle style) =>
+    protected override Blocks Decorate(Blocks rendered, PdfStyle style) =>
     [
-        .. drawn.Select((block, index) =>
+        .. rendered.Select((block, index) =>
         {
             bool isFirst = index == 0;
-            bool isLast = index == drawn.Count - 1;
+            bool isLast = index == rendered.Count - 1;
 
             return block with
             {

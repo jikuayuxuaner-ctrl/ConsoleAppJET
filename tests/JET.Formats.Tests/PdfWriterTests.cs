@@ -1,6 +1,6 @@
 using JET.Formats.Pdf;
 using JET.Papers;
-using JET.Papers.Drawing;
+using JET.Papers.Rendering;
 using JET.Papers.Parts;
 
 namespace JET.Formats.Tests;
