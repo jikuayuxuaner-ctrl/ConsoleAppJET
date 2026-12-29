@@ -14,7 +14,7 @@ public class QuizDocxStyles : StyleSheet<DocxStyle>
     {
         Set<QuizTitle>(new() { FontSize = 17, Bold = true });
         Set<NameAndScore>(new() { Align = Align.Right, Underline = 0.75f, UnderlineColor = Gray, Below = 8 });
-        Set<SectionHeading>(new() { FontSize = 11, Bold = true, KeepWithNext = true });
+        Set<SectionHeading>(new() { FontSize = 11, Bold = true, Below = 4, KeepWithNext = true });
         Set<Answer>(new() { Color = "#CC0000", Underline = 0.75f, UnderlineColor = Gray, Below = 12 });
         Set<PageNumber>(new() { FontSize = 10, Color = "#555555", Align = Align.Center });
     }
