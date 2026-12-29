@@ -41,8 +41,9 @@ jobs:
           key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Restore
-        run: dotnet restore ConsoleAppJET.slnx
+      # 脆弱性のあるパッケージ（NU1901〜NU1904）が見つかるか、調べられなかった（NU1900）ら失敗にする
+      - name: Restore and check vulnerabilities
+        run: dotnet restore ConsoleAppJET.slnx -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904
 
       - name: Save NuGet cache
         if: ${{ github.ref == 'refs/heads/main' && steps.nuget-cache.outputs.cache-hit != 'true' }}
@@ -56,17 +57,3 @@ jobs:
 
       - name: Test
         run: dotnet test ConsoleAppJET.slnx --configuration Release --no-build --verbosity normal
-
-      # テストが失敗しても、脆弱性の有無はわかるようにする
-      - name: Check vulnerable NuGet packages
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          json=$(dotnet list ConsoleAppJET.slnx package --vulnerable --include-transitive --format json)
-          echo "$json"
-          count=$(echo "$json" | jq '[.projects[].frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?) | select((.vulnerabilities | length) > 0)] | length')
-          if [ "$count" -gt 0 ]; then
-            echo "::error::脆弱性のある NuGet パッケージが ${count} 件検出されました。"
-            dotnet list ConsoleAppJET.slnx package --vulnerable --include-transitive
-            exit 1
-          fi
