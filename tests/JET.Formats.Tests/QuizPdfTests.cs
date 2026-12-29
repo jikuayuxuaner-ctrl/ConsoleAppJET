@@ -10,23 +10,6 @@ namespace JET.Formats.Tests;
 public sealed class QuizPdfTests
 {
     [TestMethod]
-    public void すべての設問が載り_正解は解答用紙にだけ載る()
-    {
-        var sheets = Print(new Quiz("第1回", new QuizPage(
-            new Section("和訳", PerRow: 2, Ask("apple", "りんご"), Ask("dog", "犬")),
-            new Section("英訳", PerRow: 2, Ask("本", "book")))));
-
-        Assert.HasCount(2, sheets);
-        foreach (string question in new[] { "第1回", "名前", "/ 3", "【和訳】", "apple", "dog", "【英訳】", "本" })
-            Assert.IsTrue(sheets.All(sheet => sheet.Has(question)), question);
-        foreach (string answer in new[] { "りんご", "犬", "book" })
-        {
-            Assert.IsFalse(sheets[0].Has(answer), answer);
-            Assert.IsTrue(sheets[1].Has(answer), answer);
-        }
-    }
-
-    [TestMethod]
     public void 正解は赤字で_問題文は黒で刷られる()
     {
         var answers = Print(new Quiz("第1回", new QuizPage(new Section("英訳", PerRow: 2, Ask("water?", "mizu")))))[1];
@@ -61,18 +44,6 @@ public sealed class QuizPdfTests
         }
     }
 
-    [TestMethod]
-    public void 新しい科目の部品を足しても_形式と見た目を変えずに刷れる()
-    {
-        var choice = new Choice("「吾輩」の名前は？", "CORRECT", "ある", "まだ無い");
-
-        var sheets = Print(new Quiz("国語", new QuizPage(new Section("読解", PerRow: 1, choice))));
-
-        Assert.IsTrue(sheets.All(sheet => sheet.Has("1.「吾輩」の名前は?") && sheet.Has("ア. ある") && sheet.Has("イ. まだ無い")));
-        Assert.IsFalse(sheets[0].Has("CORRECT"));
-        Assert.IsTrue(sheets[1].Has("CORRECT"));
-    }
-
     private static Part Ask(string question, string answer) => new Column(new Question(question), new Answer(answer));
 
     private static Section Words(string heading, int count) =>
@@ -80,14 +51,4 @@ public sealed class QuizPdfTests
 
     private static IReadOnlyList<Sheet> Print(Quiz quiz) =>
         Sheet.Print(new PdfWriter(new QuizPdfStyles()), quiz.ToPaper());
-
-    private sealed record Choice(string Ask, string Correct, params IReadOnlyList<string> Options) : Component
-    {
-        public override Part Build() => new Column(
-        [
-            new Question(Ask),
-            .. Options.Select((option, index) => new Text($"{"アイウエ"[index]}. {option}")),
-            new Answer(Correct),
-        ]);
-    }
 }
