@@ -17,12 +17,15 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
         [new(container => container.Text(text.Length > 0 ? text : "　"))];
 
     // 印は最初のかたまりにだけ付ける。残りも同じ幅だけ下げ、中身の頭をそろえる
-    protected override Blocks DrawLabeled(string label, Blocks body)
-    {
-        var labels = Enumerable.Repeat(string.Empty, body.Count).Prepend(label);
+    protected override Blocks DrawLabeled(string label, Blocks body) =>
+    [
+        .. body.Select((block, index) =>
+        {
+            string text = index == 0 ? label : string.Empty;
 
-        return [.. body.Zip(labels, (block, text) => block with { Draw = Indent(text, block.Draw) })];
-    }
+            return block with { Draw = Indent(text, block.Draw) };
+        }),
+    ];
 
     // 中の部品のかたまりを、そのまま上から順につなぐ
     protected override Blocks DrawColumn(IReadOnlyList<Blocks> children) =>
@@ -56,38 +59,30 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
             draw(row.RelativeItem());
         });
 
-    // 部品を横に並べる。同じ段のかたまりを 1 行に置くので、片方だけが折り返しても下線の高さがそろう
+    // 部品を、下をそろえて横に並べる。
+    // 下から数えて同じ段を 1 行に置くので、片方だけが折り返しても下線の高さがそろう
     private static void PlaceSideBySide(IContainer container, IReadOnlyList<Blocks> parts, int perRow) =>
         container.Column(column =>
         {
-            foreach (var line in Lines(AlignBottoms(FillRow(parts, perRow))))
-                PlaceLine(column.Item(), line);
+            int height = parts.Max(blocks => blocks.Count);
+
+            for (int fromBottom = height; fromBottom > 0; fromBottom--)
+                PlaceLine(column.Item(), parts, perRow, fromBottom);
         });
 
-    // 最後の組で部品が足りなくても列の幅が変わらないよう、空の部品で埋める
-    private static IReadOnlyList<Blocks> FillRow(IReadOnlyList<Blocks> parts, int perRow) =>
-        [.. parts, .. Enumerable.Repeat<Blocks>([], perRow - parts.Count)];
-
-    // 段数の少ない部品は上を空のかたまりで埋め、下をそろえる
-    private static IReadOnlyList<Blocks> AlignBottoms(IReadOnlyList<Blocks> parts)
-    {
-        int height = parts.Max(blocks => blocks.Count);
-
-        return [.. parts.Select<Blocks, Blocks>(blocks => [.. Enumerable.Repeat(Block.Empty, height - blocks.Count), .. blocks])];
-    }
-
-    // 部品ごとの並びを、同じ段どうしの並びに組み替える。段数はそろっている前提
-    private static IEnumerable<Blocks> Lines(IReadOnlyList<Blocks> parts) =>
-        Enumerable.Range(0, parts[0].Count).Select<int, Blocks>(level => [.. parts.Select(blocks => blocks[level])]);
-
-    // 同じ段のかたまりを、同じ幅で左から順に置く
-    private static void PlaceLine(IContainer container, Blocks line) =>
+    // 1 段を左から順に置く。部品や段が足りない所も、列の幅が変わらないよう場所だけは取る
+    private static void PlaceLine(IContainer container, IReadOnlyList<Blocks> parts, int perRow, int fromBottom) =>
         container.Row(row =>
         {
             row.Spacing(Gap);
 
-            foreach (var block in line)
-                block.Draw(row.RelativeItem());
+            for (int i = 0; i < perRow; i++)
+            {
+                var place = row.RelativeItem();
+
+                if (i < parts.Count && fromBottom <= parts[i].Count)
+                    parts[i][^fromBottom].Draw(place);
+            }
         });
 
     // 余白、下線、寄せ方を付けた入れ物を返す

@@ -87,6 +87,14 @@ public sealed class PdfWriterTests
     }
 
     [TestMethod]
+    public void 見出しのあとに何もなくても_見出しは消えない()
+    {
+        var sheet = Print(new Page("表", new Column(new Text("a"), new Heading("HEAD")))).Single();
+
+        Assert.AreEqual("aHEAD", sheet.Text);
+    }
+
+    [TestMethod]
     public void 途中で切ってよい組は_見出しと同じ紙から始まり_次の紙へ続く()
     {
         var sheets = Print(new Page("表", new Column(

@@ -44,22 +44,24 @@ public sealed class PdfWriter(StyleSheet<PdfStyle> styles) : IWriter
             descriptor.Footer().Column(column => Stack(column, footer));
     }
 
-    // 上から順に積む
+    // 上から順に積む。次と離さないかたまりは、次のかたまりが来るまでためて、まとめて置く
     private static void Stack(ColumnDescriptor column, IReadOnlyList<Block> blocks)
     {
-        foreach (var together in GroupKept(blocks))
+        var together = new List<Block>();
+
+        foreach (var block in blocks)
+        {
+            together.Add(block);
+
+            if (block.KeepWithNext)
+                continue;
+
+            Place(column.Item(), [.. together]);
+            together.Clear();
+        }
+
+        if (together.Count > 0)
             Place(column.Item(), together);
-    }
-
-    // 次と離さないかたまりを、その次のかたまりと同じ組にまとめる
-    private static IReadOnlyList<IReadOnlyList<Block>> GroupKept(IReadOnlyList<Block> blocks)
-    {
-        if (blocks.Count == 0)
-            return [];
-
-        int count = blocks.TakeWhile(block => block.KeepWithNext).Count() + 1;
-
-        return [[.. blocks.Take(count)], .. GroupKept([.. blocks.Skip(count)])];
     }
 
     // 1 組を置く。切ってはいけないものがあれば丸ごと、なければ続きが数行入る所から始める
