@@ -12,6 +12,9 @@ public sealed class PdfWriter(StyleSheet<PdfStyle> styles) : IWriter
     private const string FontFamily = "Noto Sans JP";
     private const float Margin = 36;
 
+    // 見出しの下に、続きが少なくとも数行は入る高さ
+    private const float RoomForStart = 100;
+
     private readonly PdfDrawing drawing = new(styles);
 
     static PdfWriter()
@@ -41,10 +44,37 @@ public sealed class PdfWriter(StyleSheet<PdfStyle> styles) : IWriter
             descriptor.Footer().Column(column => Stack(column, footer));
     }
 
-    // 上から順に積む
+    // 上から順に積む。次と離さないかたまりは、次のかたまりとまとめて置く
     private static void Stack(ColumnDescriptor column, IReadOnlyList<Block> blocks)
     {
+        var together = new List<Block>();
+
         foreach (var block in blocks)
-            block.Draw(column.Item());
+        {
+            together.Add(block);
+
+            if (block.KeepWithNext)
+                continue;
+
+            Place(column.Item(), [.. together]);
+            together.Clear();
+        }
+
+        if (together.Count > 0)
+            Place(column.Item(), together);
+    }
+
+    private static void Place(IContainer container, IReadOnlyList<Block> together)
+    {
+        if (together.Any(block => !block.MaySplit))
+            container = container.PreventPageBreak();
+        else if (together.Count > 1)
+            container = container.EnsureSpace(RoomForStart);
+
+        container.Column(column =>
+        {
+            foreach (var block in together)
+                block.Draw(column.Item());
+        });
     }
 }

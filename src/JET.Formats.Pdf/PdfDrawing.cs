@@ -24,7 +24,7 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
 
     // 横に並ぶ組ごとに、1 かたまりにする
     protected override Blocks DrawGrid(int perRow, bool maySplit, IReadOnlyList<Blocks> children) =>
-        [.. children.Chunk(perRow).Select(row => new Block(container => PlaceRow(container, row, perRow)))];
+        [.. children.Chunk(perRow).Select(row => new Block(container => PlaceRow(container, row, perRow)) { MaySplit = maySplit })];
 
     // 上の余白は最初のかたまりに、下線と下の余白は最後のかたまりに付ける
     protected override Blocks Decorate(Blocks drawn, PdfStyle style) =>
@@ -37,6 +37,7 @@ internal sealed class PdfDrawing(StyleSheet<PdfStyle> styles) : PartDrawing<Bloc
             return block with
             {
                 Draw = container => block.Draw(Frame(container, style, isFirst, isLast).DefaultTextStyle(text => Write(text, style))),
+                KeepWithNext = block.KeepWithNext || (isLast && style.KeepWithNext),
             };
         }),
     ];

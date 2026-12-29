@@ -23,4 +23,7 @@ public sealed record PdfStyle
 
     // 文字と下線の間
     public float UnderlineGap { get; init; }
+
+    // 次の部品と、別の紙に分かれないようにする
+    public bool KeepWithNext { get; init; }
 }
