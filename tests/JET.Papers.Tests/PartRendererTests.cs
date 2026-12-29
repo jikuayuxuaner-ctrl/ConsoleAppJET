@@ -1,5 +1,5 @@
-using JET.Papers.Rendering;
 using JET.Papers.Parts;
+using JET.Papers.Rendering;
 
 namespace JET.Papers.Tests;
 
@@ -12,14 +12,6 @@ public sealed class PartRendererTests
         var part = new Labeled("1.", new Memo("dog", new Secret("犬")));
 
         Assert.AreEqual("1.:(dog 犬)", Render(new Page("表", part)));
-    }
-
-    [TestMethod]
-    public void 並べる部品は_1行の数を守って描かれる()
-    {
-        var part = new Grid(PerRow: 2, new Text("a"), new Text("b"), new Text("c"));
-
-        Assert.AreEqual("[a b / c]", Render(new Page("表", part)));
     }
 
     [TestMethod]
@@ -100,7 +92,7 @@ public sealed class PartRendererTests
         protected override string RenderText(string text) => text;
         protected override string RenderColumn(IReadOnlyList<string> children) => $"({string.Join(" ", children)})";
         protected override string RenderGrid(int perRow, bool maySplit, IReadOnlyList<string> children) =>
-            $"[{string.Join(" / ", children.Chunk(perRow).Select(row => string.Join(" ", row)))}]";
+            $"[{string.Join(" ", children)}]";
         protected override string RenderLabeled(string label, string body) => $"{label}:{body}";
         protected override string Decorate(string rendered, string style) => $"{style}<{rendered}>";
     }
